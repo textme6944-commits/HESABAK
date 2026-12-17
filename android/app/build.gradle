@@ -1,16 +1,17 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.1.0'
 }
 
 android {
     namespace 'com.example.hesabak'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.example.hesabak"
         minSdk 24
-        targetSdk 34
+        targetSdk 35
         versionCode 1
         versionName "1.0"
     }
@@ -25,10 +26,6 @@ android {
         compose true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion '1.5.4'
-    }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -40,16 +37,16 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.core:core-ktx:1.13.1'
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.core:core-ktx:1.15.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
 
-    implementation 'androidx.compose.ui:ui:1.5.4'
-    implementation 'androidx.compose.material3:material3:1.1.2'
-    implementation 'androidx.compose.ui:ui-tooling-preview:1.5.4'
-    implementation 'androidx.activity:activity-compose:1.8.0'
+    implementation 'androidx.compose.ui:ui:1.7.5'
+    implementation 'androidx.compose.material3:material3:1.3.1'
+    implementation 'androidx.compose.ui:ui-tooling-preview:1.7.5'
+    implementation 'androidx.activity:activity-compose:1.9.3'
 
     implementation 'com.patrykandpatrick.vico:compose-m3:2.0.0'
     implementation 'androidx.datastore:datastore-preferences:1.1.1'
-    implementation 'androidx.work:work-runtime-ktx:2.9.1'
+    implementation 'androidx.work:work-runtime-ktx:2.10.0'
 }
