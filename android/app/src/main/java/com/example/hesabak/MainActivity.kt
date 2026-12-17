@@ -38,6 +38,7 @@ fun HesabakApp() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen() {
     var selectedTab by remember { mutableStateOf(0) }
@@ -160,4 +161,4 @@ fun SettingsScreen() {
             Switch(checked = darkMode, onCheckedChange = { darkMode = it })
         }
     }
-} 
+}
