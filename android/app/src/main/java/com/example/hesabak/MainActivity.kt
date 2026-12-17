@@ -83,7 +83,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     var addIncome by remember { mutableStateOf(false) }
     var searchRange by remember { mutableStateOf(DateRange.MONTH) }
 
-    // درخواست مجوز نوتیفیکیشن
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -183,6 +182,7 @@ fun HomeScreen(
     val totalIncome = transactions.filter { it.isIncome }.sumOf { it.amount }
     val totalExpense = transactions.filter { !it.isIncome }.sumOf { it.amount }
     val balance = totalIncome - totalExpense
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -221,7 +221,7 @@ fun HomeScreen(
                 val request = OneTimeWorkRequestBuilder<ReminderWorker>()
                     .setInitialDelay(10, TimeUnit.SECONDS)
                     .build()
-                // نیاز به context
+                WorkManager.getInstance(context).enqueue(request)
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("🔔 تست یادآور (۱۰ ثانیه بعد)") }
