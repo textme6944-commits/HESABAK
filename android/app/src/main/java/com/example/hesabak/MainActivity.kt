@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -49,7 +50,8 @@ data class Transaction(
 
 @Composable
 fun HesabakApp() {
-    var darkMode by remember { mutableStateOf(isSystemInDarkTheme()) }
+    val systemDark = isSystemInDarkTheme()
+    var darkMode by remember { mutableStateOf(systemDark) }
 
     val colorScheme = if (darkMode) darkColorScheme(
         primary = Color(0xFF60AD5E),
