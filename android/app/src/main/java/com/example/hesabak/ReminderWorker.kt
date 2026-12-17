@@ -14,11 +14,13 @@ class ReminderWorker(
 ) : Worker(context, params) {
 
     override fun doWork(): Result {
-        showNotification()
+        val title = inputData.getString("title") ?: "حسابک"
+        val content = inputData.getString("content") ?: "یادآور: هزینه‌هایت را ثبت کن!"
+        showNotification(title, content)
         return Result.success()
     }
 
-    private fun showNotification() {
+    private fun showNotification(title: String, content: String) {
         val context = applicationContext
         val channelId = "hesabak_reminder"
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -34,11 +36,11 @@ class ReminderWorker(
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("حسابک")
-            .setContentText("یادآور: امروز هزینه‌هایت را ثبت کن!")
+            .setContentTitle(title)
+            .setContentText(content)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
 
-        manager.notify(1, notification)
+        manager.notify(System.currentTimeMillis().toInt(), notification)
     }
 }
