@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -140,11 +141,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     val notes = remember { mutableStateListOf<Note>() }
     var calendarType by remember { mutableStateOf(CalendarType.GREGORIAN) }
     var currency by remember { mutableStateOf(Currency.TOMAN) }
-    var loaded by remember { mutableStateOf(false) }
-    var loadedChecks by remember { mutableStateOf(false) }
-    var loadedNotes by remember { mutableStateOf(false) }
-    var loadedCal by remember { mutableStateOf(false) }
-    var loadedCur by remember { mutableStateOf(false) }
+    var notifSettings by remember { mutableStateOf(NotificationSettings()) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTx: Transaction? by remember { mutableStateOf(null) }
     var addIncome by remember { mutableStateOf(false) }
@@ -156,30 +153,17 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val store = remember { TransactionStore(context) }
 
+    // بارگذاری اولیه (یک بار)
     LaunchedEffect(Unit) {
-        store.transactions.collect { saved ->
-            if (!loaded) { transactions.clear(); transactions.addAll(saved); loaded = true }
-        }
-    }
-    LaunchedEffect(Unit) {
-        store.checks.collect { saved ->
-            if (!loadedChecks) { checks.clear(); checks.addAll(saved); loadedChecks = true }
-        }
-    }
-    LaunchedEffect(Unit) {
-        store.notes.collect { saved ->
-            if (!loadedNotes) { notes.clear(); notes.addAll(saved); loadedNotes = true }
-        }
-    }
-    LaunchedEffect(Unit) {
-        store.calendarType.collect { cal ->
-            if (!loadedCal) { calendarType = cal; loadedCal = true }
-        }
-    }
-    LaunchedEffect(Unit) {
-        store.currency.collect { c ->
-            if (!loadedCur) { currency = c; loadedCur = true }
-        }
+        transactions.clear()
+        transactions.addAll(store.transactions.first())
+        checks.clear()
+        checks.addAll(store.checks.first())
+        notes.clear()
+        notes.addAll(store.notes.first())
+        calendarType = store.calendarType.first()
+        currency = store.currency.first()
+        notifSettings = store.notificationSettings.first()
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -230,12 +214,30 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
                     currency = currency,
                     checks = checks,
                     notes = notes,
-                    onChecksChange = { scope.launch { store.saveChecks(it) } },
-                    onNotesChange = { scope.launch { store.saveNotes(it) } }
+                    onChecksChange = { newList ->
+                        checks.clear()
+                        checks.addAll(newList)
+                        scope.launch { store.saveChecks(newList) }
+                    },
+                    onNotesChange = { newList ->
+                        notes.clear()
+                        notes.addAll(newList)
+                        scope.launch { store.saveNotes(newList) }
+                    }
                 )
-                4 -> SettingsScreen(darkMode, onToggleDark, calendarType, currency,
+                4 -> SettingsScreen(
+                    darkMode = darkMode,
+                    onToggleDark = onToggleDark,
+                    calendarType = calendarType,
+                    currency = currency,
+                    notificationSettings = notifSettings,
                     onCalendarChange = { calendarType = it; scope.launch { store.saveCalendarType(it) } },
-                    onCurrencyChange = { currency = it; scope.launch { store.saveCurrency(it) } })
+                    onCurrencyChange = { currency = it; scope.launch { store.saveCurrency(it) } },
+                    onNotificationSettingsChange = { new ->
+                        notifSettings = new
+                        scope.launch { store.saveNotificationSettings(new) }
+                    }
+                )
             }
         }
     }
@@ -685,14 +687,99 @@ fun ReminderDateDialog(
 }
 
 @Composable
+fun NotificationSettingsDialog(
+    initial: NotificationSettings,
+    onSave: (NotificationSettings) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var enabled by remember { mutableStateOf(initial.enabled) }
+    var intervalValue by remember { mutableStateOf(initial.intervalValue.toString()) }
+    var intervalUnit by remember { mutableStateOf(initial.intervalUnit) }
+    var totalShows by remember { mutableStateOf(initial.totalShows.toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("🔔 تنظیمات اعلان‌ها") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("فعال‌سازی اعلان‌ها", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                }
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+
+                Text("فاصله زمانی تکرار:", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = intervalValue,
+                        onValueChange = { intervalValue = it.filter { c -> c.isDigit() } },
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text("عدد") }
+                    )
+                    FilterChip(
+                        selected = intervalUnit == "MINUTE",
+                        onClick = { intervalUnit = "MINUTE" },
+                        label = { Text("دقیقه") }
+                    )
+                    FilterChip(
+                        selected = intervalUnit == "HOUR",
+                        onClick = { intervalUnit = "HOUR" },
+                        label = { Text("ساعت") }
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+
+                Text("تعداد نمایش:", fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = totalShows,
+                    onValueChange = { totalShows = it.filter { c -> c.isDigit() } },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = { Text("چند بار نمایش داده شود؟") }
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "۱ = فقط یک بار، ۳ = سه بار با فاصله زمانی بالا",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val value = (intervalValue.toIntOrNull() ?: 1).coerceAtLeast(1)
+                val shows = (totalShows.toIntOrNull() ?: 1).coerceAtLeast(1)
+                onSave(NotificationSettings(
+                    enabled = enabled,
+                    intervalValue = value,
+                    intervalUnit = intervalUnit,
+                    totalShows = shows
+                ))
+            }) { Text("ذخیره") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("لغو") } }
+    )
+}
+
+@Composable
 fun SettingsScreen(
     darkMode: Boolean,
     onToggleDark: (Boolean) -> Unit,
     calendarType: CalendarType,
     currency: Currency,
+    notificationSettings: NotificationSettings,
     onCalendarChange: (CalendarType) -> Unit,
-    onCurrencyChange: (Currency) -> Unit
+    onCurrencyChange: (Currency) -> Unit,
+    onNotificationSettingsChange: (NotificationSettings) -> Unit
 ) {
+    var showNotifDialog by remember { mutableStateOf(false) }
+
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("⚙️ تنظیمات", style = MaterialTheme.typography.headlineMedium,
@@ -747,6 +834,45 @@ fun SettingsScreen(
                 }
             }
         }
+        // 🔔 اعلان‌ها
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { showNotifDialog = true },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔔", fontSize = 20.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("اعلان‌ها", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (notificationSettings.enabled)
+                                "${notificationSettings.totalShows} بار، هر ${notificationSettings.intervalValue} ${if (notificationSettings.intervalUnit == "MINUTE") "دقیقه" else "ساعت"}"
+                            else "غیرفعال",
+                            style = MaterialTheme.typography.bodySmall, color = Color.Gray
+                        )
+                    }
+                    Text("◀️", fontSize = 16.sp)
+                }
+            }
+        }
+        // 📋 جزئیات به‌روزرسانی
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("📋 جزئیات به‌روزرسانی", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Text("نسخه 2.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                    Text("• بخش چک‌ها (صادر شده / دریافت شده)", style = MaterialTheme.typography.bodySmall)
+                    Text("• بخش یادداشت‌ها با ویرایش و حذف", style = MaterialTheme.typography.bodySmall)
+                    Text("• تبدیل تاریخ میلادی / شمسی / قمری", style = MaterialTheme.typography.bodySmall)
+                    Text("• اعلان‌های تکرارشونده با فاصله زمانی", style = MaterialTheme.typography.bodySmall)
+                    Text("• پشتیبانی از ریال و تومان", style = MaterialTheme.typography.bodySmall)
+                    Text("• رفع اشکالات ذخیره‌سازی", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
         item {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -773,6 +899,17 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showNotifDialog) {
+        NotificationSettingsDialog(
+            initial = notificationSettings,
+            onSave = { newSettings ->
+                onNotificationSettingsChange(newSettings)
+                showNotifDialog = false
+            },
+            onDismiss = { showNotifDialog = false }
+        )
     }
 }
 
