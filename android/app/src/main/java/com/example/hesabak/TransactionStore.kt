@@ -14,11 +14,21 @@ val Context.dataStore by preferencesDataStore(name = "hesabak_data")
 
 class TransactionStore(private val context: Context) {
     private val TX_KEY = stringPreferencesKey("transactions")
+    private val CHECK_KEY = stringPreferencesKey("checks")
+    private val NOTE_KEY = stringPreferencesKey("notes")
     private val CAL_KEY = stringPreferencesKey("calendar_type")
     private val CUR_KEY = stringPreferencesKey("currency")
 
     val transactions: Flow<List<Transaction>> = context.dataStore.data.map { prefs ->
         parseTransactions(prefs[TX_KEY] ?: "[]")
+    }
+
+    val checks: Flow<List<Check>> = context.dataStore.data.map { prefs ->
+        parseChecks(prefs[CHECK_KEY] ?: "[]")
+    }
+
+    val notes: Flow<List<Note>> = context.dataStore.data.map { prefs ->
+        parseNotes(prefs[NOTE_KEY] ?: "[]")
     }
 
     val calendarType: Flow<CalendarType> = context.dataStore.data.map { prefs ->
@@ -54,6 +64,37 @@ class TransactionStore(private val context: Context) {
         }
     }
 
+    suspend fun saveChecks(list: List<Check>) {
+        context.dataStore.edit { prefs ->
+            val arr = JSONArray()
+            list.forEach { c ->
+                val obj = JSONObject()
+                obj.put("id", c.id)
+                obj.put("title", c.title)
+                obj.put("amount", c.amount)
+                obj.put("date", c.date.toString())
+                obj.put("isIssued", c.isIssued)
+                c.reminderAt?.let { obj.put("reminderAt", it) }
+                arr.put(obj)
+            }
+            prefs[CHECK_KEY] = arr.toString()
+        }
+    }
+
+    suspend fun saveNotes(list: List<Note>) {
+        context.dataStore.edit { prefs ->
+            val arr = JSONArray()
+            list.forEach { n ->
+                val obj = JSONObject()
+                obj.put("id", n.id)
+                obj.put("title", n.title)
+                obj.put("content", n.content)
+                arr.put(obj)
+            }
+            prefs[NOTE_KEY] = arr.toString()
+        }
+    }
+
     suspend fun saveCalendarType(type: CalendarType) {
         context.dataStore.edit { prefs -> prefs[CAL_KEY] = type.name }
     }
@@ -68,17 +109,50 @@ class TransactionStore(private val context: Context) {
             val arr = JSONArray(json)
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
-                list.add(
-                    Transaction(
-                        id = obj.getLong("id"),
-                        title = obj.getString("title"),
-                        amount = obj.getLong("amount"),
-                        isIncome = obj.getBoolean("isIncome"),
-                        date = LocalDate.parse(obj.getString("date")),
-                        category = obj.optString("category", ""),
-                        reminderAt = if (obj.has("reminderAt")) obj.getLong("reminderAt") else null
-                    )
-                )
+                list.add(Transaction(
+                    id = obj.getLong("id"),
+                    title = obj.getString("title"),
+                    amount = obj.getLong("amount"),
+                    isIncome = obj.getBoolean("isIncome"),
+                    date = LocalDate.parse(obj.getString("date")),
+                    category = obj.optString("category", ""),
+                    reminderAt = if (obj.has("reminderAt")) obj.getLong("reminderAt") else null
+                ))
+            }
+        } catch (e: Exception) { }
+        return list
+    }
+
+    private fun parseChecks(json: String): List<Check> {
+        val list = mutableListOf<Check>()
+        try {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(Check(
+                    id = obj.getLong("id"),
+                    title = obj.getString("title"),
+                    amount = obj.getLong("amount"),
+                    date = LocalDate.parse(obj.getString("date")),
+                    isIssued = obj.getBoolean("isIssued"),
+                    reminderAt = if (obj.has("reminderAt")) obj.getLong("reminderAt") else null
+                ))
+            }
+        } catch (e: Exception) { }
+        return list
+    }
+
+    private fun parseNotes(json: String): List<Note> {
+        val list = mutableListOf<Note>()
+        try {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(Note(
+                    id = obj.getLong("id"),
+                    title = obj.getString("title"),
+                    content = obj.getString("content")
+                ))
             }
         } catch (e: Exception) { }
         return list
