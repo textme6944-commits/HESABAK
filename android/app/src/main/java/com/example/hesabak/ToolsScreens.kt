@@ -364,7 +364,7 @@ fun ChecksTool(
                     val request = OneTimeWorkRequestBuilder<ReminderWorker>()
                         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(
-                            "title" to "حسابک - چک ${c.title}",
+                            "title" to "خرج‌دان - چک ${c.title}",
                             "content" to "یادآور چک: ${c.title}"
                         ))
                         .build()
