@@ -39,13 +39,14 @@ import java.util.concurrent.TimeUnit
 
 val GreenBright = Color(0xFF43A047)
 val BlueBright = Color(0xFF1E88E5)
+val CobaltBlue = Color(0xFF0047AB)
 val RedMain = Color(0xFFC62828)
 val BgLight = Color(0xFFF1F8E9)
 val BgDark = Color(0xFF0D1B0D)
 val SurfDark = Color(0xFF1B2E1B)
 val GreenSoft = Color(0xFFE8F5E9)
 val BlueSoft = Color(0xFFE3F2FD)
-val OrangeBright = Color(0xFFF57C00)
+val LightBlueExpanded = Color(0xFFBBDEFB)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +65,21 @@ data class Transaction(
     val date: LocalDate,
     val category: String = "",
     val reminderAt: Long? = null
+)
+
+data class Check(
+    val id: Long,
+    val title: String,
+    val amount: Long,
+    val date: LocalDate,
+    val isIssued: Boolean,
+    val reminderAt: Long? = null
+)
+
+data class Note(
+    val id: Long,
+    val title: String,
+    val content: String
 )
 
 fun defaultCategory(isIncome: Boolean): String =
@@ -95,14 +111,38 @@ fun HesabakApp() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HesabakTopBar() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CobaltBlue)
+            .windowInsetsPadding(WindowInsets.statusBars)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("💰", fontSize = 18.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("حسابک", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            }
+        }
+    }
+}
+
 @Composable
 fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
     val transactions = remember { mutableStateListOf<Transaction>() }
+    val checks = remember { mutableStateListOf<Check>() }
+    val notes = remember { mutableStateListOf<Note>() }
     var calendarType by remember { mutableStateOf(CalendarType.GREGORIAN) }
     var currency by remember { mutableStateOf(Currency.TOMAN) }
     var loaded by remember { mutableStateOf(false) }
+    var loadedChecks by remember { mutableStateOf(false) }
+    var loadedNotes by remember { mutableStateOf(false) }
     var loadedCal by remember { mutableStateOf(false) }
     var loadedCur by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -119,6 +159,16 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     LaunchedEffect(Unit) {
         store.transactions.collect { saved ->
             if (!loaded) { transactions.clear(); transactions.addAll(saved); loaded = true }
+        }
+    }
+    LaunchedEffect(Unit) {
+        store.checks.collect { saved ->
+            if (!loadedChecks) { checks.clear(); checks.addAll(saved); loadedChecks = true }
+        }
+    }
+    LaunchedEffect(Unit) {
+        store.notes.collect { saved ->
+            if (!loadedNotes) { notes.clear(); notes.addAll(saved); loadedNotes = true }
         }
     }
     LaunchedEffect(Unit) {
@@ -145,23 +195,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     fun persist() { scope.launch { store.saveTransactions(transactions.toList()) } }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("💰", fontSize = 22.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("حسابک", fontWeight = FontWeight.Bold)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            )
-        },
+        topBar = { HesabakTopBar() },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
@@ -189,9 +223,16 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
                     onDelete = { txToDelete = it },
                     onSetReminder = { reminderTx = it }
                 )
-                1 -> ReportsScreen(transactions, searchRange, calendarType, currency, onRangeChange = { searchRange = it })
+                1 -> ReportsScreen(transactions, searchRange, currency, onRangeChange = { searchRange = it })
                 2 -> MonthlyScreen(transactions, calendarType, currency)
-                3 -> ToolsScreen(calendarType)
+                3 -> ToolsScreen(
+                    calendarType = calendarType,
+                    currency = currency,
+                    checks = checks,
+                    notes = notes,
+                    onChecksChange = { scope.launch { store.saveChecks(it) } },
+                    onNotesChange = { scope.launch { store.saveNotes(it) } }
+                )
                 4 -> SettingsScreen(darkMode, onToggleDark, calendarType, currency,
                     onCalendarChange = { calendarType = it; scope.launch { store.saveCalendarType(it) } },
                     onCurrencyChange = { currency = it; scope.launch { store.saveCurrency(it) } })
@@ -291,7 +332,6 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // کارت خلاصه - نصف ارتفاع قبلی
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -322,7 +362,6 @@ fun HomeScreen(
             }
         }
 
-        // دکمه‌های افزودن
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onAddExpense, modifier = Modifier.weight(1f).height(56.dp),
@@ -404,7 +443,6 @@ fun TransactionRow(
 fun ReportsScreen(
     transactions: List<Transaction>,
     searchRange: DateRange,
-    calendarType: CalendarType,
     currency: Currency,
     onRangeChange: (DateRange) -> Unit
 ) {
@@ -459,12 +497,26 @@ fun ReportsScreen(
                             Text(formatMoney(displayAmount(expense, currency)), style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Text("جمع درآمد: ", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(income, currency)) + " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold, color = GreenBright)
+                    }
+                    Row {
+                        Text("جمع هزینه: ", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(expense, currency)) + " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold, color = BlueBright)
+                    }
+                    Row {
+                        Text("موجودی: ", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(income - expense, currency)) + " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold)
+                    }
                 }
             }
-        }
-        item { Text("تعداد: ${filtered.size} تراکنش", fontWeight = FontWeight.Bold) }
-        items(filtered.reversed()) { tx ->
-            TransactionRow(tx, calendarType, currency, {}, {}, {})
         }
     }
 }
@@ -475,7 +527,6 @@ fun MonthlyScreen(transactions: List<Transaction>, calendarType: CalendarType, c
     var selectedYear by remember { mutableStateOf(currentYear) }
     var expandedMonth by remember { mutableStateOf<Int?>(null) }
 
-    // فقط هزینه‌ها، گروه‌بندی بر اساس ماه
     val expensesByMonth: Map<Int, List<Transaction>> = transactions
         .filter { !it.isIncome }
         .filter { tx ->
@@ -484,7 +535,7 @@ fun MonthlyScreen(transactions: List<Transaction>, calendarType: CalendarType, c
         }
         .groupBy { tx ->
             val (_, m, _) = DateConverter.components(tx.date, calendarType)
-            m
+            m.coerceIn(1, 12)
         }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -513,117 +564,45 @@ fun MonthlyScreen(transactions: List<Transaction>, calendarType: CalendarType, c
                 },
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isExpanded) MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (isExpanded) LightBlueExpanded
                     else MaterialTheme.colorScheme.surface
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(DateConverter.getMonthName(month, calendarType),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                            color = if (isExpanded) Color.White else MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.weight(1f))
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("جمع هزینه", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            Text("جمع هزینه",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isExpanded) Color.White else Color.Gray)
                             Text(formatMoney(displayAmount(total, currency)) + " " + currencyLabel(currency),
-                                fontWeight = FontWeight.Bold, color = BlueBright)
+                                fontWeight = FontWeight.Bold,
+                                color = if (isExpanded) Color.White else BlueBright)
                         }
                     }
                     if (isExpanded) {
                         Spacer(Modifier.height(8.dp))
-                        HorizontalDivider()
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.5f))
                         Spacer(Modifier.height(8.dp))
                         if (expenses.isEmpty()) {
                             Text("هزینه‌ای در این ماه ثبت نشده",
-                                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                style = MaterialTheme.typography.bodySmall, color = Color.White)
                         } else {
                             expenses.forEach { tx ->
                                 Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(tx.title, style = MaterialTheme.typography.bodyMedium)
-                                        Text(tx.category, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                        Text(tx.title, style = MaterialTheme.typography.bodyMedium, color = Color.White)
+                                        Text(tx.category, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f))
                                     }
                                     Text(formatMoney(displayAmount(tx.amount, currency)) + " " + currencyLabel(currency),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold, color = BlueBright)
+                                        fontWeight = FontWeight.Bold, color = RedMain)
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ToolsScreen(initialCalendar: CalendarType) {
-    var sourceCal by remember { mutableStateOf(initialCalendar) }
-    var targetCal by remember {
-        mutableStateOf(if (initialCalendar == CalendarType.JALALI) CalendarType.GREGORIAN else CalendarType.JALALI)
-    }
-    var sourceDate by remember { mutableStateOf(LocalDate.now()) }
-
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Text("🛠️ ابزارها", style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-        item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("تبدیل تاریخ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-
-                    Text("از تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CalendarType.values().forEach { cal ->
-                            FilterChip(selected = sourceCal == cal, onClick = { sourceCal = cal },
-                                label = { Text(when (cal) {
-                                    CalendarType.GREGORIAN -> "میلادی"
-                                    CalendarType.JALALI -> "شمسی"
-                                    CalendarType.HIJRI -> "قمری"
-                                }) })
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-
-                    DateStepper(sourceCal, sourceDate) { sourceDate = it }
-
-                    Spacer(Modifier.height(16.dp))
-                    Text("به تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CalendarType.values().forEach { cal ->
-                            FilterChip(selected = targetCal == cal, onClick = { targetCal = cal },
-                                label = { Text(when (cal) {
-                                    CalendarType.GREGORIAN -> "میلادی"
-                                    CalendarType.JALALI -> "شمسی"
-                                    CalendarType.HIJRI -> "قمری"
-                                }) })
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("نتیجه:", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Spacer(Modifier.height(4.dp))
-                            Text(DateConverter.format(sourceDate, targetCal),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Spacer(Modifier.height(4.dp))
-                            val (y, m, d) = DateConverter.components(sourceDate, targetCal)
-                            Text("${d} ${DateConverter.getMonthName(m, targetCal)} $y",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
