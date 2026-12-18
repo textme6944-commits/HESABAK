@@ -1,5 +1,6 @@
 package com.example.hesabak
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.work.OneTimeWorkRequestBuilder
@@ -36,21 +38,27 @@ fun ToolsScreen(
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
 
-    when (activeTool) {
-        null -> ToolsMenuScreen(onToolClick = { activeTool = it })
-        "date" -> DateConversionTool(calendarType, onBack = { activeTool = null })
-        "checks" -> ChecksTool(
-            checks = checks,
-            calendarType = calendarType,
-            currency = currency,
-            onChecksChange = onChecksChange,
-            onBack = { activeTool = null }
-        )
-        "notes" -> NotesTool(
-            notes = notes,
-            onNotesChange = onNotesChange,
-            onBack = { activeTool = null }
-        )
+    if (activeTool == null) {
+        ToolsMenuScreen(onToolClick = { activeTool = it })
+    } else {
+        // دکمه بازگشت گوشی → بازگشت به منوی ابزارها
+        BackHandler { activeTool = null }
+        when (activeTool) {
+            "date" -> DateConversionTool(calendarType, onBack = { activeTool = null })
+            "checks" -> ChecksTool(
+                checks = checks,
+                calendarType = calendarType,
+                currency = currency,
+                onChecksChange = onChecksChange,
+                onBack = { activeTool = null }
+            )
+            "notes" -> NotesTool(
+                notes = notes,
+                onNotesChange = onNotesChange,
+                onBack = { activeTool = null }
+            )
+            "calculator" -> CalculatorTool(onBack = { activeTool = null })
+        }
     }
 }
 
@@ -77,6 +85,11 @@ fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
         item {
             ToolCard("📝", "یادداشت‌ها", "ثبت یادداشت‌های شخصی") {
                 onToolClick("notes")
+            }
+        }
+        item {
+            ToolCard("🧮", "ماشین حساب", "چهار عمل اصلی و درصد") {
+                onToolClick("calculator")
             }
         }
     }
@@ -422,6 +435,8 @@ fun NotesTool(
 
     when {
         editingNote != null || isAddingNew -> {
+            // دکمه بازگشت گوشی → بازگشت به لیست یادداشت‌ها
+            BackHandler { editingNote = null; isAddingNew = false }
             NoteEditorScreen(
                 note = editingNote,
                 onSave = { title, content ->
@@ -545,5 +560,225 @@ fun NoteEditorScreen(
             },
             dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") } }
         )
+    }
+}
+
+// ---------- ماشین حساب ----------
+@Composable
+fun CalculatorTool(onBack: () -> Unit) {
+    var display by remember { mutableStateOf("0") }
+    var currentInput by remember { mutableStateOf("") }
+    var previousValue by remember { mutableStateOf<Double?>(null) }
+    var pendingOp by remember { mutableStateOf<Char?>(null) }
+    var justEvaluated by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+
+    fun calculate(a: Double, b: Double, op: Char): Double? = when (op) {
+        '+' -> a + b
+        '-' -> a - b
+        '×' -> a * b
+        '÷' -> if (b == 0.0) null else a / b
+        else -> null
+    }
+
+    fun formatNumber(d: Double): String {
+        return if (d == d.toLong().toDouble()) d.toLong().toString()
+        else {
+            val s = String.format("%.6f", d).trimEnd('0').trimEnd('.')
+            if (s.isEmpty()) "0" else s
+        }
+    }
+
+    fun inputDigit(d: Char) {
+        errorMsg = null
+        if (justEvaluated) {
+            currentInput = ""
+            justEvaluated = false
+        }
+        if (d == '.') {
+            if (currentInput.contains('.')) return
+            currentInput = if (currentInput.isEmpty()) "0." else currentInput + "."
+        } else {
+            if (currentInput == "0") currentInput = d.toString()
+            else if (currentInput.length < 15) currentInput += d
+        }
+        display = if (currentInput.isEmpty()) "0" else currentInput
+    }
+
+    fun inputOp(op: Char) {
+        errorMsg = null
+        val currentVal = currentInput.toDoubleOrNull()
+        if (currentVal == null && previousValue == null) return
+        if (currentVal != null && previousValue != null && pendingOp != null) {
+            val result = calculate(previousValue!!, currentVal, pendingOp!!)
+            if (result == null) {
+                errorMsg = "خطا: تقسیم بر صفر"
+                return
+            }
+            previousValue = result
+            display = formatNumber(result)
+        } else if (currentVal != null) {
+            previousValue = currentVal
+        }
+        pendingOp = op
+        currentInput = ""
+        justEvaluated = false
+    }
+
+    fun inputPercent() {
+        errorMsg = null
+        val currentVal = currentInput.toDoubleOrNull() ?: return
+        val result = currentVal / 100.0
+        currentInput = result.toString()
+        display = formatNumber(result)
+    }
+
+    fun inputEquals() {
+        errorMsg = null
+        val currentVal = currentInput.toDoubleOrNull()
+        if (currentVal != null && previousValue != null && pendingOp != null) {
+            val result = calculate(previousValue!!, currentVal, pendingOp!!)
+            if (result == null) {
+                errorMsg = "خطا: تقسیم بر صفر"
+                return
+            }
+            display = formatNumber(result)
+            currentInput = result.toString()
+            previousValue = null
+            pendingOp = null
+            justEvaluated = true
+        }
+    }
+
+    fun clearAll() {
+        display = "0"
+        currentInput = ""
+        previousValue = null
+        pendingOp = null
+        justEvaluated = false
+        errorMsg = null
+    }
+
+    fun backspace() {
+        if (justEvaluated) return
+        currentInput = currentInput.dropLast(1)
+        display = if (currentInput.isEmpty()) "0" else currentInput
+    }
+
+    fun copyResult() {
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("calc", display))
+        android.widget.Toast.makeText(context, "نتیجه کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
+            Text("🧮 ماشین حساب", style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // نمایشگر
+        Card(
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.End
+            ) {
+                if (pendingOp != null && previousValue != null) {
+                    Text(
+                        "${formatNumber(previousValue!!)} $pendingOp",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                    )
+                }
+                Text(
+                    display,
+                    style = if (display.length > 12) MaterialTheme.typography.headlineSmall
+                            else MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    textAlign = TextAlign.End
+                )
+                if (errorMsg != null) {
+                    Text(errorMsg!!, style = MaterialTheme.typography.bodySmall, color = RedMain)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        val btnMod = Modifier.weight(1f).height(56.dp).padding(2.dp)
+
+        Row(modifier = Modifier.fillMaxWidth()) {
+            CalcBtn("C", btnMod, RedMain) { clearAll() }
+            CalcBtn("⌫", btnMod, OrangeBright) { backspace() }
+            CalcBtn("%", btnMod, OrangeBright) { inputPercent() }
+            CalcBtn("÷", btnMod, BlueBright) { inputOp('÷') }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            CalcBtn("7", btnMod) { inputDigit('7') }
+            CalcBtn("8", btnMod) { inputDigit('8') }
+            CalcBtn("9", btnMod) { inputDigit('9') }
+            CalcBtn("×", btnMod, BlueBright) { inputOp('×') }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            CalcBtn("4", btnMod) { inputDigit('4') }
+            CalcBtn("5", btnMod) { inputDigit('5') }
+            CalcBtn("6", btnMod) { inputDigit('6') }
+            CalcBtn("-", btnMod, BlueBright) { inputOp('-') }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            CalcBtn("1", btnMod) { inputDigit('1') }
+            CalcBtn("2", btnMod) { inputDigit('2') }
+            CalcBtn("3", btnMod) { inputDigit('3') }
+            CalcBtn("+", btnMod, BlueBright) { inputOp('+') }
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            CalcBtn("0", btnMod) { inputDigit('0') }
+            CalcBtn(".", btnMod) { inputDigit('.') }
+            CalcBtn("=", btnMod, GreenBright) { inputEquals() }
+            CalcBtn("📋", btnMod, CobaltBlue) { copyResult() }
+        }
+    }
+}
+
+@Composable
+fun CalcBtn(
+    text: String,
+    modifier: Modifier,
+    bgColor: Color? = null,
+    onClick: () -> Unit
+) {
+    if (bgColor == null) {
+        Button(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    } else {
+        Button(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = bgColor),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
     }
 }
