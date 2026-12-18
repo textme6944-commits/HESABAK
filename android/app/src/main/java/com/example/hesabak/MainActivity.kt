@@ -95,8 +95,9 @@ fun categoryList(isIncome: Boolean): List<String> =
 
 @Composable
 fun HesabakApp() {
+    val appContext = LocalContext.current
     var darkMode by remember { mutableStateOf(true) }
-    val store = remember { TransactionStore(LocalContext.current) }
+    val store = remember { TransactionStore(appContext) }
 
     LaunchedEffect(Unit) {
         darkMode = store.darkModeDefault.first()
@@ -118,10 +119,7 @@ fun HesabakApp() {
     MaterialTheme(colorScheme = colorScheme) {
         MainScreen(
             darkMode = darkMode,
-            onToggleDark = {
-                darkMode = it
-                // ذخیره در DataStore (به‌صورت غیرهمگام)
-            }
+            onToggleDark = { darkMode = it }
         )
     }
 }
@@ -196,7 +194,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val store = remember { TransactionStore(context) }
 
-    // بارگذاری اولیه همه داده‌ها
     LaunchedEffect(Unit) {
         transactions.clear(); transactions.addAll(store.transactions.first())
         checks.clear(); checks.addAll(store.checks.first())
@@ -207,7 +204,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         notifSettings = store.notificationSettings.first()
     }
 
-    // جمع‌آوری PIN
     LaunchedEffect(Unit) {
         store.pinHash.collect { hash ->
             pinHash = hash
@@ -218,7 +214,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         }
     }
 
-    // جمع‌آوری session کاربر
     LaunchedEffect(Unit) {
         store.userSession.collect { userSession = it }
     }
@@ -227,7 +222,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         store.passwordHash.collect { passwordHash = it }
     }
 
-    // درخواست مجوز نوتیفیکیشن
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -244,7 +238,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         scope.launch { store.saveTransactions(transactions.toList()) }
     }
 
-    // حالت بارگذاری
     if (!pinLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -252,7 +245,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         return
     }
 
-    // صفحه قفل
     if (pinHash != null && !pinVerified) {
         PinLockScreen(
             savedHash = pinHash ?: "",
@@ -1068,7 +1060,6 @@ fun SettingsScreen(
             }
         }
 
-        // قفل برنامه
         item {
             Card(
                 modifier = Modifier.fillMaxWidth()
@@ -1096,7 +1087,6 @@ fun SettingsScreen(
             }
         }
 
-        // حساب کاربری
         item {
             Card(
                 modifier = Modifier.fillMaxWidth()
@@ -1298,7 +1288,6 @@ fun SettingsScreen(
             }
         }
 
-        // خروج از حساب کاربری (پایین‌ترین بخش)
         if (userSession.loggedIn) {
             item {
                 Card(
