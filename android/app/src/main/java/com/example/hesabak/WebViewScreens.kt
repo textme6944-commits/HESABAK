@@ -29,7 +29,8 @@ fun WebViewScreen(url: String, title: String, onBack: () -> Unit) {
             webViewClient = WebViewClient()
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36"
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36"
             loadUrl(url)
         }
     }
@@ -77,16 +78,18 @@ fun MarketTool(onBack: () -> Unit) {
                     }
                 }
                 item {
-                    ToolCard("💵", "دلار و ارزها",
-                        "مشاهده نرخ لحظه‌ای از arzdigital.com") {
-                        active = "dollar"
-                    }
+                    MarketCard(
+                        icon = "💵",
+                        title = "دلار و ارزها",
+                        subtitle = "مشاهده نرخ لحظه‌ای از arzdigital.com"
+                    ) { active = "dollar" }
                 }
                 item {
-                    ToolCard("🥇", "طلا و سکه",
-                        "مشاهده نرخ لحظه‌ای از arzdigital.com") {
-                        active = "gold"
-                    }
+                    MarketCard(
+                        icon = "🥇",
+                        title = "طلا و سکه",
+                        subtitle = "مشاهده نرخ لحظه‌ای از arzdigital.com"
+                    ) { active = "gold" }
                 }
             }
         }
@@ -100,6 +103,34 @@ fun MarketTool(onBack: () -> Unit) {
             title = "🥇 طلا و سکه",
             onBack = { active = null }
         )
+    }
+}
+
+@Composable
+fun MarketCard(
+    icon: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 32.sp)
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray)
+            }
+            Text("◀️", fontSize = 18.sp)
+        }
     }
 }
 
@@ -118,7 +149,8 @@ fun CalendarTool(onBack: () -> Unit) {
             webViewClient = WebViewClient()
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36"
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36"
             loadUrl("https://www.time.ir/")
         }
     }
@@ -160,7 +192,8 @@ fun CalendarTool(onBack: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text("مناسبت‌های امروز را در صفحه بالا ببینید",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                        .copy(alpha = 0.8f))
             }
         }
     }
