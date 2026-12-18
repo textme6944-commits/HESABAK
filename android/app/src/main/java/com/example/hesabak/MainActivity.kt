@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -33,19 +34,14 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
-// ---------- رنگ‌ها ----------
-val GreenMain = Color(0xFF2E7D32)
-val GreenLight = Color(0xFF60AD5E)
-val GreenSoft = Color(0xFFE8F5E9)
 val GreenBright = Color(0xFF43A047)
-val BlueMain = Color(0xFF1565C0)
-val BlueLight = Color(0xFF5E92F3)
-val BlueSoft = Color(0xFFE3F2FD)
 val BlueBright = Color(0xFF1E88E5)
 val RedMain = Color(0xFFC62828)
 val BgLight = Color(0xFFF1F8E9)
 val BgDark = Color(0xFF0D1B0D)
 val SurfDark = Color(0xFF1B2E1B)
+val GreenSoft = Color(0xFFE8F5E9)
+val BlueSoft = Color(0xFFE3F2FD)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,42 +57,26 @@ data class Transaction(
     val title: String,
     val amount: Long,
     val isIncome: Boolean,
-    val date: LocalDate
+    val date: LocalDate,
+    val reminderAt: Long? = null
 )
 
 @Composable
 fun HesabakApp() {
     val systemDark = isSystemInDarkTheme()
     var darkMode by remember { mutableStateOf(systemDark) }
-
     val colorScheme = if (darkMode) darkColorScheme(
-        primary = GreenLight,
-        onPrimary = Color.Black,
-        primaryContainer = GreenMain,
-        onPrimaryContainer = Color.White,
-        secondary = BlueLight,
-        onSecondary = Color.Black,
-        secondaryContainer = BlueMain,
-        onSecondaryContainer = Color.White,
-        background = BgDark,
-        surface = SurfDark,
-        onSurface = Color(0xFFE8F5E9),
-        error = RedMain
+        primary = Color(0xFF66BB6A), onPrimary = Color.Black,
+        primaryContainer = GreenBright, onPrimaryContainer = Color.White,
+        secondary = Color(0xFF64B5F6), onSecondary = Color.Black,
+        background = BgDark, surface = SurfDark, onSurface = Color(0xFFE8F5E9)
     ) else lightColorScheme(
-        primary = GreenBright,
-        onPrimary = Color.White,
-        primaryContainer = GreenSoft,
-        onPrimaryContainer = GreenMain,
-        secondary = BlueBright,
-        onSecondary = Color.White,
-        secondaryContainer = BlueSoft,
-        onSecondaryContainer = BlueMain,
-        background = BgLight,
-        surface = Color.White,
-        onSurface = Color(0xFF1B1B1B),
-        error = RedMain
+        primary = GreenBright, onPrimary = Color.White,
+        primaryContainer = GreenSoft, onPrimaryContainer = GreenBright,
+        secondary = BlueBright, onSecondary = Color.White,
+        secondaryContainer = BlueSoft, onSecondaryContainer = BlueBright,
+        background = BgLight, surface = Color.White, onSurface = Color(0xFF1B1B1B)
     )
-
     MaterialTheme(colorScheme = colorScheme) {
         MainScreen(darkMode = darkMode, onToggleDark = { darkMode = it })
     }
@@ -107,50 +87,53 @@ fun HesabakApp() {
 fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
     val transactions = remember { mutableStateListOf<Transaction>() }
+    var calendarType by remember { mutableStateOf(CalendarType.GREGORIAN) }
+    var loaded by remember { mutableStateOf(false) }
+    var loadedCal by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTx: Transaction? by remember { mutableStateOf(null) }
     var addIncome by remember { mutableStateOf(false) }
     var searchRange by remember { mutableStateOf(DateRange.MONTH) }
-    var loaded by remember { mutableStateOf(false) }
+    var txToDelete by remember { mutableStateOf<Transaction?>(null) }
+    var reminderTx by remember { mutableStateOf<Transaction?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { TransactionStore(context) }
 
-    // بارگذاری از حافظه (فقط یک بار)
     LaunchedEffect(Unit) {
         store.transactions.collect { saved ->
             if (!loaded) {
-                transactions.clear()
-                transactions.addAll(saved)
-                loaded = true
+                transactions.clear(); transactions.addAll(saved); loaded = true
             }
         }
     }
+    LaunchedEffect(Unit) {
+        store.calendarType.collect { cal ->
+            if (!loadedCal) { calendarType = cal; loadedCal = true }
+        }
+    }
 
-    // درخواست مجوز نوتیفیکیشن
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
 
-    // تابع کمکی برای ذخیره
-    fun persist() {
-        scope.launch { store.save(transactions.toList()) }
-    }
+    fun persist() { scope.launch { store.saveTransactions(transactions.toList()) } }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text("💰", fontSize = 22.sp)
                         Spacer(Modifier.width(8.dp))
                         Text("حسابک", fontWeight = FontWeight.Bold)
@@ -164,24 +147,14 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Text("🏠", fontSize = 20.sp) },
-                    label = { Text("خانه") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Text("📊", fontSize = 20.sp) },
-                    label = { Text("گزارش") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Text("⚙️", fontSize = 20.sp) },
-                    label = { Text("تنظیمات") }
-                )
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                    icon = { Text("🏠", fontSize = 20.sp) }, label = { Text("خانه") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                    icon = { Text("📊", fontSize = 20.sp) }, label = { Text("گزارش") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                    icon = { Text("📅", fontSize = 20.sp) }, label = { Text("ماهانه") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                    icon = { Text("⚙️", fontSize = 20.sp) }, label = { Text("تنظیمات") })
             }
         }
     ) { padding ->
@@ -189,20 +162,19 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
             when (selectedTab) {
                 0 -> HomeScreen(
                     transactions = transactions,
+                    calendarType = calendarType,
                     onAddIncome = { addIncome = true; editingTx = null; showAddDialog = true },
                     onAddExpense = { addIncome = false; editingTx = null; showAddDialog = true },
                     onEdit = { editingTx = it; addIncome = it.isIncome; showAddDialog = true },
-                    onDelete = {
-                        transactions.remove(it)
-                        persist()
-                    }
+                    onDelete = { txToDelete = it },
+                    onSetReminder = { reminderTx = it }
                 )
-                1 -> ReportsScreen(
-                    transactions = transactions,
-                    searchRange = searchRange,
-                    onRangeChange = { searchRange = it }
-                )
-                2 -> SettingsScreen(darkMode = darkMode, onToggleDark = onToggleDark)
+                1 -> ReportsScreen(transactions, searchRange, calendarType, onRangeChange = { searchRange = it })
+                2 -> MonthlyScreen(transactions, calendarType)
+                3 -> SettingsScreen(darkMode, onToggleDark, calendarType, onCalendarChange = {
+                    calendarType = it
+                    scope.launch { store.saveCalendarType(it) }
+                })
             }
         }
     }
@@ -211,27 +183,55 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
         AddTransactionDialog(
             isIncome = addIncome,
             existing = editingTx,
+            calendarType = calendarType,
             onDismiss = { showAddDialog = false; editingTx = null },
-            onConfirm = { title, amount ->
+            onConfirm = { title, amount, date ->
                 if (editingTx != null) {
                     val idx = transactions.indexOf(editingTx)
-                    if (idx >= 0) {
-                        transactions[idx] = editingTx!!.copy(title = title, amount = amount)
-                    }
+                    if (idx >= 0) transactions[idx] = editingTx!!.copy(title = title, amount = amount, date = date)
                 } else {
-                    transactions.add(
-                        Transaction(
-                            id = System.currentTimeMillis(),
-                            title = title,
-                            amount = amount,
-                            isIncome = addIncome,
-                            date = LocalDate.now()
-                        )
-                    )
+                    transactions.add(Transaction(System.currentTimeMillis(), title, amount, addIncome, date))
                 }
                 persist()
-                showAddDialog = false
-                editingTx = null
+                showAddDialog = false; editingTx = null
+            }
+        )
+    }
+
+    if (txToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { txToDelete = null },
+            title = { Text("حذف تراکنش") },
+            text = { Text("آیا از حذف «${txToDelete!!.title}» اطمینان دارید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    transactions.remove(txToDelete)
+                    persist()
+                    txToDelete = null
+                }) { Text("بله") }
+            },
+            dismissButton = {
+                TextButton(onClick = { txToDelete = null }) { Text("خیر") }
+            }
+        )
+    }
+
+    if (reminderTx != null) {
+        ReminderDialog(
+            onDismiss = { reminderTx = null },
+            onConfirm = { delayMinutes ->
+                val tx = reminderTx!!
+                val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+                    .setInputData(workDataOf("title" to tx.title, "content" to "یادآور: ${tx.title}"))
+                    .build()
+                WorkManager.getInstance(context).enqueue(request)
+                val idx = transactions.indexOf(tx)
+                if (idx >= 0) {
+                    transactions[idx] = tx.copy(reminderAt = System.currentTimeMillis() + delayMinutes * 60 * 1000)
+                    persist()
+                }
+                reminderTx = null
             }
         )
     }
@@ -240,10 +240,12 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
 @Composable
 fun HomeScreen(
     transactions: List<Transaction>,
+    calendarType: CalendarType,
     onAddIncome: () -> Unit,
     onAddExpense: () -> Unit,
     onEdit: (Transaction) -> Unit,
-    onDelete: (Transaction) -> Unit
+    onDelete: (Transaction) -> Unit,
+    onSetReminder: (Transaction) -> Unit
 ) {
     val totalIncome = transactions.filter { it.isIncome }.sumOf { it.amount }
     val totalExpense = transactions.filter { !it.isIncome }.sumOf { it.amount }
@@ -254,54 +256,24 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // کارت خلاصه
+        // کارت خلاصه - نصف ارتفاع قبلی
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        "موجودی کل",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        formatMoney(balance) + " تومان",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "⬆️ درآمد",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                formatMoney(totalIncome),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "⬇️ هزینه",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                formatMoney(totalExpense),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("موجودی کل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(formatMoney(balance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("⬆️ ${formatMoney(totalIncome)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("⬇️ ${formatMoney(totalExpense)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }
@@ -310,58 +282,32 @@ fun HomeScreen(
         // دکمه‌های افزودن
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onAddExpense,
-                    modifier = Modifier.weight(1f).height(56.dp),
+                Button(onClick = onAddExpense, modifier = Modifier.weight(1f).height(56.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) { Text("➕ هزینه", fontWeight = FontWeight.Bold) }
-                Button(
-                    onClick = onAddIncome,
-                    modifier = Modifier.weight(1f).height(56.dp),
+                Button(onClick = onAddIncome, modifier = Modifier.weight(1f).height(56.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                 ) { Text("➕ درآمد", fontWeight = FontWeight.Bold) }
             }
         }
 
-        // یادآور
         item { ReminderCard(context = context) }
 
-        // عنوان لیست
         item {
-            Text(
-                "تراکنش‌های اخیر",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Text("تراکنش‌های اخیر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
 
-        // لیست
         if (transactions.isEmpty()) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(
-                        "هنوز تراکنشی ثبت نشده",
-                        modifier = Modifier.padding(16.dp),
-                        color = Color.Gray
-                    )
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    Text("هنوز تراکنشی ثبت نشده", modifier = Modifier.padding(16.dp), color = Color.Gray)
                 }
             }
         } else {
             items(transactions.reversed()) { tx ->
-                TransactionRow(
-                    tx = tx,
-                    onEdit = { onEdit(tx) },
-                    onDelete = { onDelete(tx) }
-                )
+                TransactionRow(tx, calendarType, { onEdit(tx) }, { onDelete(tx) }, { onSetReminder(tx) })
             }
         }
     }
@@ -370,145 +316,99 @@ fun HomeScreen(
 @Composable
 fun ReminderCard(context: android.content.Context) {
     var showDialog by remember { mutableStateOf(false) }
-    var selectedMinutes by remember { mutableStateOf(1) }
-    var selectedHours by remember { mutableStateOf(0) }
-    var selectedDays by remember { mutableStateOf(0) }
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("🔔", fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("یادآور", fontWeight = FontWeight.Bold)
-                Text(
-                    "زمان‌بندی اعلان تا ۶ ماه",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text("زمان‌بندی اعلان تا ۶ ماه", style = MaterialTheme.typography.bodySmall)
             }
             Button(onClick = { showDialog = true }) { Text("تنظیم") }
         }
     }
-
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text("زمان‌بندی یادآور") },
-            text = {
-                Column {
-                    Text("چند وقت بعد یادآوری شود؟")
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = selectedDays.toString(),
-                            onValueChange = {
-                                selectedDays = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0
-                            },
-                            label = { Text("روز") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                        )
-                        OutlinedTextField(
-                            value = selectedHours.toString(),
-                            onValueChange = {
-                                selectedHours = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0
-                            },
-                            label = { Text("ساعت") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                        )
-                        OutlinedTextField(
-                            value = selectedMinutes.toString(),
-                            onValueChange = {
-                                selectedMinutes = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0
-                            },
-                            label = { Text("دقیقه") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "حداکثر ۶ ماه",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val totalMinutes = (selectedDays * 24 * 60L) +
-                            (selectedHours * 60L) + selectedMinutes
-                    if (totalMinutes > 0 && totalMinutes <= 6L * 30 * 24 * 60) {
-                        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-                            .setInitialDelay(totalMinutes, TimeUnit.MINUTES)
-                            .setInputData(
-                                workDataOf(
-                                    "title" to "حسابک",
-                                    "content" to "یادآور: هزینه‌هایت را ثبت کن!"
-                                )
-                            )
-                            .build()
-                        WorkManager.getInstance(context).enqueue(request)
-                        showDialog = false
-                    }
-                }) { Text("تنظیم") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text("لغو") }
+        ReminderDialog(
+            onDismiss = { showDialog = false },
+            onConfirm = { delayMinutes ->
+                val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+                    .setInputData(workDataOf("title" to "حسابک", "content" to "یادآور: هزینه‌هایت را ثبت کن!"))
+                    .build()
+                WorkManager.getInstance(context).enqueue(request)
+                showDialog = false
             }
         )
     }
 }
 
 @Composable
-fun TransactionRow(tx: Transaction, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+fun ReminderDialog(onDismiss: () -> Unit, onConfirm: (Long) -> Unit) {
+    var days by remember { mutableStateOf(0) }
+    var hours by remember { mutableStateOf(0) }
+    var minutes by remember { mutableStateOf(1) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("زمان‌بندی یادآور") },
+        text = {
+            Column {
+                Text("چند وقت بعد یادآوری شود؟")
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = days.toString(),
+                        onValueChange = { days = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 },
+                        label = { Text("روز") }, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(value = hours.toString(),
+                        onValueChange = { hours = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 },
+                        label = { Text("ساعت") }, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(value = minutes.toString(),
+                        onValueChange = { minutes = it.filter { c -> c.isDigit() }.toIntOrNull() ?: 0 },
+                        label = { Text("دقیقه") }, modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("حداکثر ۶ ماه", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val total = days * 24 * 60L + hours * 60L + minutes
+                if (total > 0 && total <= 6L * 30 * 24 * 60) onConfirm(total)
+            }) { Text("تنظیم") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("لغو") } }
+    )
+}
+
+@Composable
+fun TransactionRow(tx: Transaction, calendarType: CalendarType, onEdit: () -> Unit, onDelete: () -> Unit, onSetReminder: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text = if (tx.isIncome) "⬆️" else "⬇️", fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    tx.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    tx.date.toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
-                )
+                Text(tx.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(DateConverter.format(tx.date, calendarType), style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                if (tx.reminderAt != null) {
+                    Text("🔔 یادآور فعال", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = (if (tx.isIncome) "+" else "-") + formatMoney(tx.amount),
                     color = if (tx.isIncome) GreenBright else RedMain,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold
                 )
                 Row {
-                    TextButton(
-                        onClick = onEdit,
-                        contentPadding = PaddingValues(4.dp)
-                    ) { Text("✏️", fontSize = 16.sp) }
-                    TextButton(
-                        onClick = onDelete,
-                        contentPadding = PaddingValues(4.dp)
-                    ) { Text("🗑️", fontSize = 16.sp) }
+                    TextButton(onClick = onSetReminder, contentPadding = PaddingValues(4.dp)) { Text("🔔", fontSize = 14.sp) }
+                    TextButton(onClick = onEdit, contentPadding = PaddingValues(4.dp)) { Text("✏️", fontSize = 14.sp) }
+                    TextButton(onClick = onDelete, contentPadding = PaddingValues(4.dp)) { Text("🗑️", fontSize = 14.sp) }
                 }
             }
         }
@@ -516,11 +416,7 @@ fun TransactionRow(tx: Transaction, onEdit: () -> Unit, onDelete: () -> Unit) {
 }
 
 @Composable
-fun ReportsScreen(
-    transactions: List<Transaction>,
-    searchRange: DateRange,
-    onRangeChange: (DateRange) -> Unit
-) {
+fun ReportsScreen(transactions: List<Transaction>, searchRange: DateRange, calendarType: CalendarType, onRangeChange: (DateRange) -> Unit) {
     val today = LocalDate.now()
     val startDate = when (searchRange) {
         DateRange.DAY -> today
@@ -528,241 +424,30 @@ fun ReportsScreen(
         DateRange.MONTH -> today.minusDays(30)
         DateRange.YEAR -> today.minusDays(365)
     }
-    val filtered = transactions.filter {
-        !it.date.isBefore(startDate) && !it.date.isAfter(today)
-    }
+    val filtered = transactions.filter { !it.date.isBefore(startDate) && !it.date.isAfter(today) }
     val income = filtered.filter { it.isIncome }.sumOf { it.amount }
     val expense = filtered.filter { !it.isIncome }.sumOf { it.amount }
     val maxVal = maxOf(income, expense, 1L)
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(
-                "📊 گزارش‌ها",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
+            Text("📊 گزارش‌ها", style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateRange.values().forEach { range ->
-                    FilterChip(
-                        selected = searchRange == range,
-                        onClick = { onRangeChange(range) },
-                        label = {
-                            Text(when (range) {
-                                DateRange.DAY -> "روز"
-                                DateRange.WEEK -> "هفته"
-                                DateRange.MONTH -> "ماه"
-                                DateRange.YEAR -> "سال"
-                            })
-                        }
-                    )
+                    FilterChip(selected = searchRange == range, onClick = { onRangeChange(range) },
+                        label = { Text(when (range) { DateRange.DAY -> "روز"; DateRange.WEEK -> "هفته"; DateRange.MONTH -> "ماه"; DateRange.YEAR -> "سال" }) })
                 }
             }
         }
-
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "مقایسه درآمد و هزینه",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("مقایسه درآمد و هزینه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(16.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(60.dp)
-                                    .height(
-                                        (income.toFloat() / maxVal * 150)
-                                            .dp.coerceAtLeast(4.dp)
-                                    )
-                                    .background(GreenBright, RoundedCornerShape(8.dp))
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "درآمد",
-                                fontWeight = FontWeight.Bold,
-                                color = GreenBright
-                            )
-                            Text(
-                                formatMoney(income),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(60.dp)
-                                    .height(
-                                        (expense.toFloat() / maxVal * 150)
-                                            .dp.coerceAtLeast(4.dp)
-                                    )
-                                    .background(BlueBright, RoundedCornerShape(8.dp))
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "هزینه",
-                                fontWeight = FontWeight.Bold,
-                                color = BlueBright
-                            )
-                            Text(
-                                formatMoney(expense),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Text(
-                "تعداد: ${filtered.size} تراکنش",
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        items(filtered.reversed()) { tx ->
-            TransactionRow(tx = tx, onEdit = {}, onDelete = {})
-        }
-    }
-}
-
-@Composable
-fun SettingsScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text(
-            "⚙️ تنظیمات",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(16.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "🌙 حالت تاریک",
-                    modifier = Modifier.weight(1f),
-                    fontWeight = FontWeight.Medium
-                )
-                Switch(checked = darkMode, onCheckedChange = onToggleDark)
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    "👤 درباره حسابک",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "نسخه 1.0 - مدیریت مالی شخصی",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "سازنده:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray
-                )
-                Text(
-                    "t.me/majidm2m2m",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun AddTransactionDialog(
-    isIncome: Boolean,
-    existing: Transaction?,
-    onDismiss: () -> Unit,
-    onConfirm: (String, Long) -> Unit
-) {
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var amount by remember { mutableStateOf(existing?.amount?.toString() ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                when {
-                    existing != null -> "ویرایش تراکنش"
-                    isIncome -> "افزودن درآمد"
-                    else -> "افزودن هزینه"
-                }
-            )
-        },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text("عنوان") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
-                    label = { Text("مبلغ (تومان)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val amt = amount.toLongOrNull() ?: 0
-                if (title.isNotBlank() && amt > 0) onConfirm(title, amt)
-            }) { Text("ذخیره") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
-}
-
-fun formatMoney(amount: Long): String {
-    return String.format("%,d", amount).replace(",", "،")
-}
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            Box(modifier = Modifier.width(60.dp).height((income.toFloat() / maxVal * 150).dp.coerceAtLeast(4.dp)).background(GreenBright, RoundedCornerShape(8.dp)))
+                            Spacer(Mod
