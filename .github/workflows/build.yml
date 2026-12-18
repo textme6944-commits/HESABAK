@@ -28,8 +28,12 @@ jobs:
           cd android
           ../gradle-8.9/bin/gradle assembleDebug
 
+      - name: Rename APK
+        run: |
+          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/HESABAK.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: hesabak-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: HESABAK
+          path: android/app/build/outputs/apk/debug/HESABAK.apk
