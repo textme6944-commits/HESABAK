@@ -1,7 +1,9 @@
 package com.example.hesabak
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +13,18 @@ import org.json.JSONObject
 import java.time.LocalDate
 
 val Context.dataStore by preferencesDataStore(name = "hesabak_data")
+
+val NOTIF_ENABLED_KEY = booleanPreferencesKey("notif_enabled")
+val NOTIF_INTERVAL_VALUE_KEY = intPreferencesKey("notif_interval_value")
+val NOTIF_INTERVAL_UNIT_KEY = stringPreferencesKey("notif_interval_unit")
+val NOTIF_TOTAL_SHOWS_KEY = intPreferencesKey("notif_total_shows")
+
+data class NotificationSettings(
+    val enabled: Boolean = true,
+    val intervalValue: Int = 1,
+    val intervalUnit: String = "HOUR",
+    val totalShows: Int = 1
+)
 
 class TransactionStore(private val context: Context) {
     private val TX_KEY = stringPreferencesKey("transactions")
@@ -44,6 +58,15 @@ class TransactionStore(private val context: Context) {
             "RIAL" -> Currency.RIAL
             else -> Currency.TOMAN
         }
+    }
+
+    val notificationSettings: Flow<NotificationSettings> = context.dataStore.data.map { prefs ->
+        NotificationSettings(
+            enabled = prefs[NOTIF_ENABLED_KEY] ?: true,
+            intervalValue = prefs[NOTIF_INTERVAL_VALUE_KEY] ?: 1,
+            intervalUnit = prefs[NOTIF_INTERVAL_UNIT_KEY] ?: "HOUR",
+            totalShows = prefs[NOTIF_TOTAL_SHOWS_KEY] ?: 1
+        )
     }
 
     suspend fun saveTransactions(list: List<Transaction>) {
@@ -101,6 +124,15 @@ class TransactionStore(private val context: Context) {
 
     suspend fun saveCurrency(c: Currency) {
         context.dataStore.edit { prefs -> prefs[CUR_KEY] = c.name }
+    }
+
+    suspend fun saveNotificationSettings(s: NotificationSettings) {
+        context.dataStore.edit { prefs ->
+            prefs[NOTIF_ENABLED_KEY] = s.enabled
+            prefs[NOTIF_INTERVAL_VALUE_KEY] = s.intervalValue
+            prefs[NOTIF_INTERVAL_UNIT_KEY] = s.intervalUnit
+            prefs[NOTIF_TOTAL_SHOWS_KEY] = s.totalShows
+        }
     }
 
     private fun parseTransactions(json: String): List<Transaction> {
