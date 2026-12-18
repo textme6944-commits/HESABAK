@@ -13,31 +13,40 @@ import java.time.LocalDate
 val Context.dataStore by preferencesDataStore(name = "hesabak_data")
 
 class TransactionStore(private val context: Context) {
-    private val KEY = stringPreferencesKey("transactions")
+    private val TX_KEY = stringPreferencesKey("transactions")
+    private val CAL_KEY = stringPreferencesKey("calendar_type")
 
     val transactions: Flow<List<Transaction>> = context.dataStore.data.map { prefs ->
-        val json = prefs[KEY] ?: "[]"
-        parseTransactions(json)
+        parseTransactions(prefs[TX_KEY] ?: "[]")
     }
 
-    suspend fun save(list: List<Transaction>) {
+    val calendarType: Flow<CalendarType> = context.dataStore.data.map { prefs ->
+        when (prefs[CAL_KEY] ?: "GREGORIAN") {
+            "JALALI" -> CalendarType.JALALI
+            "HIJRI" -> CalendarType.HIJRI
+            else -> CalendarType.GREGORIAN
+        }
+    }
+
+    suspend fun saveTransactions(list: List<Transaction>) {
         context.dataStore.edit { prefs ->
-            prefs[KEY] = toJson(list)
+            val arr = JSONArray()
+            list.forEach { tx ->
+                val obj = JSONObject()
+                obj.put("id", tx.id)
+                obj.put("title", tx.title)
+                obj.put("amount", tx.amount)
+                obj.put("isIncome", tx.isIncome)
+                obj.put("date", tx.date.toString())
+                tx.reminderAt?.let { obj.put("reminderAt", it) }
+                arr.put(obj)
+            }
+            prefs[TX_KEY] = arr.toString()
         }
     }
 
-    private fun toJson(list: List<Transaction>): String {
-        val arr = JSONArray()
-        list.forEach { tx ->
-            val obj = JSONObject()
-            obj.put("id", tx.id)
-            obj.put("title", tx.title)
-            obj.put("amount", tx.amount)
-            obj.put("isIncome", tx.isIncome)
-            obj.put("date", tx.date.toString())
-            arr.put(obj)
-        }
-        return arr.toString()
+    suspend fun saveCalendarType(type: CalendarType) {
+        context.dataStore.edit { prefs -> prefs[CAL_KEY] = type.name }
     }
 
     private fun parseTransactions(json: String): List<Transaction> {
@@ -52,7 +61,8 @@ class TransactionStore(private val context: Context) {
                         title = obj.getString("title"),
                         amount = obj.getLong("amount"),
                         isIncome = obj.getBoolean("isIncome"),
-                        date = LocalDate.parse(obj.getString("date"))
+                        date = LocalDate.parse(obj.getString("date")),
+                        reminderAt = if (obj.has("reminderAt")) obj.getLong("reminderAt") else null
                     )
                 )
             }
