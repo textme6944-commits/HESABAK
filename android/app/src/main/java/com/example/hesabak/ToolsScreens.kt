@@ -33,31 +33,36 @@ fun ToolsScreen(
     currency: Currency,
     checks: List<Check>,
     notes: List<Note>,
+    insurances: List<Insurance>,
     onChecksChange: (List<Check>) -> Unit,
-    onNotesChange: (List<Note>) -> Unit
+    onNotesChange: (List<Note>) -> Unit,
+    onInsurancesChange: (List<Insurance>) -> Unit
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
 
     if (activeTool == null) {
         ToolsMenuScreen(onToolClick = { activeTool = it })
     } else {
-        // دکمه بازگشت گوشی → بازگشت به منوی ابزارها
         BackHandler { activeTool = null }
         when (activeTool) {
             "date" -> DateConversionTool(calendarType, onBack = { activeTool = null })
             "checks" -> ChecksTool(
-                checks = checks,
-                calendarType = calendarType,
-                currency = currency,
-                onChecksChange = onChecksChange,
+                checks = checks, calendarType = calendarType,
+                currency = currency, onChecksChange = onChecksChange,
                 onBack = { activeTool = null }
             )
             "notes" -> NotesTool(
-                notes = notes,
-                onNotesChange = onNotesChange,
+                notes = notes, onNotesChange = onNotesChange,
+                onBack = { activeTool = null }
+            )
+            "insurance" -> InsuranceTool(
+                insurances = insurances, calendarType = calendarType,
+                currency = currency, onInsurancesChange = onInsurancesChange,
                 onBack = { activeTool = null }
             )
             "calculator" -> CalculatorTool(onBack = { activeTool = null })
+            "market" -> MarketTool(onBack = { activeTool = null })
+            "calendar" -> CalendarTool(onBack = { activeTool = null })
         }
     }
 }
@@ -69,17 +74,24 @@ fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("🛠️ ابزارها", style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("🛠️ ابزارها",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold)
         }
         item {
-            ToolCard("📅", "تبدیل تاریخ", "تبدیل میلادی به شمسی و قمری و برعکس") {
+            ToolCard("📅", "تبدیل تاریخ", "میلادی به شمسی و قمری و برعکس") {
                 onToolClick("date")
             }
         }
         item {
             ToolCard("💳", "چک‌ها", "مدیریت چک‌های صادر شده و دریافت شده") {
                 onToolClick("checks")
+            }
+        }
+        item {
+            ToolCard("🛡️", "بیمه‌نامه‌ها", "مدیریت بیمه‌نامه‌های شخصی") {
+                onToolClick("insurance")
             }
         }
         item {
@@ -92,6 +104,16 @@ fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
                 onToolClick("calculator")
             }
         }
+        item {
+            ToolCard("📊", "آمار دلار و طلا", "نرخ لحظه‌ای ارز و طلا") {
+                onToolClick("market")
+            }
+        }
+        item {
+            ToolCard("🗓️", "تقویم شمسی", "تقویم با مناسبت‌ها") {
+                onToolClick("calendar")
+            }
+        }
     }
 }
 
@@ -101,76 +123,102 @@ fun ToolCard(icon: String, title: String, subtitle: String, onClick: () -> Unit)
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp)
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(icon, fontSize = 32.sp)
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text(title, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray)
             }
             Text("◀️", fontSize = 18.sp)
         }
     }
 }
 
-// ---------- تبدیل تاریخ ----------
 @Composable
 fun DateConversionTool(initialCalendar: CalendarType, onBack: () -> Unit) {
     var sourceCal by remember { mutableStateOf(initialCalendar) }
     var targetCal by remember {
-        mutableStateOf(if (initialCalendar == CalendarType.JALALI) CalendarType.GREGORIAN else CalendarType.JALALI)
+        mutableStateOf(
+            if (initialCalendar == CalendarType.JALALI) CalendarType.GREGORIAN
+            else CalendarType.JALALI
+        )
     }
     var sourceDate by remember { mutableStateOf(LocalDate.now()) }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
-                Text("📅 تبدیل تاریخ", style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("📅 تبدیل تاریخ",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold)
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("از تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                    Text("از تقویم:", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CalendarType.values().forEach { cal ->
-                            FilterChip(selected = sourceCal == cal, onClick = { sourceCal = cal },
-                                label = { Text(when (cal) {
-                                    CalendarType.GREGORIAN -> "میلادی"
-                                    CalendarType.JALALI -> "شمسی"
-                                    CalendarType.HIJRI -> "قمری"
-                                }) })
+                            FilterChip(
+                                selected = sourceCal == cal,
+                                onClick = { sourceCal = cal },
+                                label = {
+                                    Text(when (cal) {
+                                        CalendarType.GREGORIAN -> "میلادی"
+                                        CalendarType.JALALI -> "شمسی"
+                                        CalendarType.HIJRI -> "قمری"
+                                    })
+                                }
+                            )
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-
                     DateStepper(sourceCal, sourceDate) { sourceDate = it }
-
                     Spacer(Modifier.height(16.dp))
-                    Text("به تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                    Text("به تقویم:", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CalendarType.values().forEach { cal ->
-                            FilterChip(selected = targetCal == cal, onClick = { targetCal = cal },
-                                label = { Text(when (cal) {
-                                    CalendarType.GREGORIAN -> "میلادی"
-                                    CalendarType.JALALI -> "شمسی"
-                                    CalendarType.HIJRI -> "قمری"
-                                }) })
+                            FilterChip(
+                                selected = targetCal == cal,
+                                onClick = { targetCal = cal },
+                                label = {
+                                    Text(when (cal) {
+                                        CalendarType.GREGORIAN -> "میلادی"
+                                        CalendarType.JALALI -> "شمسی"
+                                        CalendarType.HIJRI -> "قمری"
+                                    })
+                                }
+                            )
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
                     ) {
-                        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("نتیجه:", style = MaterialTheme.typography.labelMedium,
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("نتیجه:",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Spacer(Modifier.height(4.dp))
                             Text(DateConverter.format(sourceDate, targetCal),
@@ -190,7 +238,6 @@ fun DateConversionTool(initialCalendar: CalendarType, onBack: () -> Unit) {
     }
 }
 
-// ---------- چک‌ها ----------
 @Composable
 fun ChecksTool(
     checks: List<Check>,
@@ -208,36 +255,56 @@ fun ChecksTool(
     val context = LocalContext.current
     val filtered = checks.filter { if (selectedTab == 0) it.isIssued else !it.isIssued }
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
-                Text("💳 چک‌ها", style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("💳 چک‌ها",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold)
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                FilterChip(selected = selectedTab == 0, onClick = { selectedTab = 0 },
-                    label = { Text("صادر شده") }, modifier = Modifier.weight(1f))
-                FilterChip(selected = selectedTab == 1, onClick = { selectedTab = 1 },
-                    label = { Text("دریافت شده") }, modifier = Modifier.weight(1f))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FilterChip(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    label = { Text("صادر شده") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    label = { Text("دریافت شده") },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
         item {
-            Button(onClick = { showAddDialog = true; editingCheck = null }, modifier = Modifier.fillMaxWidth()) {
-                Text("➕ افزودن چک")
-            }
+            Button(
+                onClick = { showAddDialog = true; editingCheck = null },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("➕ افزودن چک") }
         }
         if (filtered.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                    Text("هنوز چکی ثبت نشده", modifier = Modifier.padding(16.dp), color = Color.Gray)
+                Card(modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Text("هنوز چکی ثبت نشده",
+                        modifier = Modifier.padding(16.dp), color = Color.Gray)
                 }
             }
         } else {
             items(filtered.reversed()) { c ->
-                CheckRow(c, calendarType, currency,
+                CheckRow(
+                    c, calendarType, currency,
                     onEdit = { editingCheck = c; showAddDialog = true },
                     onDelete = { checkToDelete = c },
                     onSetReminder = { reminderCheck = c }
@@ -257,9 +324,11 @@ fun ChecksTool(
                 if (editingCheck != null) {
                     val idx = checks.indexOf(editingCheck)
                     if (idx >= 0) onChecksChange(
-                        checks.toMutableList().also { it[idx] = editingCheck!!.copy(
-                            title = title, amount = amountToman, date = date
-                        ) }
+                        checks.toMutableList().also {
+                            it[idx] = editingCheck!!.copy(
+                                title = title, amount = amountToman, date = date
+                            )
+                        }
                     )
                 } else {
                     onChecksChange(checks + Check(
@@ -284,7 +353,9 @@ fun ChecksTool(
                     checkToDelete = null
                 }) { Text("بله") }
             },
-            dismissButton = { TextButton(onClick = { checkToDelete = null }) { Text("خیر") } }
+            dismissButton = {
+                TextButton(onClick = { checkToDelete = null }) { Text("خیر") }
+            }
         )
     }
 
@@ -295,8 +366,8 @@ fun ChecksTool(
             onDismiss = { reminderCheck = null },
             onConfirm = { targetDate ->
                 val c = reminderCheck!!
-                val targetTime = targetDate.atTime(9, 0)
-                val triggerMs = targetTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val triggerMs = targetDate.atTime(9, 0)
+                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val delayMs = triggerMs - System.currentTimeMillis()
                 if (delayMs > 0) {
                     val request = OneTimeWorkRequestBuilder<ReminderWorker>()
@@ -309,7 +380,11 @@ fun ChecksTool(
                     WorkManager.getInstance(context).enqueue(request)
                     val idx = checks.indexOf(c)
                     if (idx >= 0) {
-                        onChecksChange(checks.toMutableList().also { it[idx] = c.copy(reminderAt = triggerMs) })
+                        onChecksChange(
+                            checks.toMutableList().also {
+                                it[idx] = c.copy(reminderAt = triggerMs)
+                            }
+                        )
                     }
                 }
                 reminderCheck = null
@@ -327,16 +402,22 @@ fun CheckRow(
     onDelete: () -> Unit,
     onSetReminder: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card(modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(text = if (check.isIssued) "📤" else "📥", fontSize = 24.sp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(check.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(check.title, style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium)
                 Text(DateConverter.formatShort(check.date, calendarType),
                     style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 if (check.reminderAt != null) {
-                    val rd = Instant.ofEpochMilli(check.reminderAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val rd = Instant.ofEpochMilli(check.reminderAt)
+                        .atZone(ZoneId.systemDefault()).toLocalDate()
                     Text("🔔 ${DateConverter.formatShort(rd, calendarType)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary)
@@ -344,14 +425,25 @@ fun CheckRow(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = formatMoney(displayAmount(check.amount, currency)) + " " + currencyLabel(currency),
+                    text = formatMoney(displayAmount(check.amount, currency)) +
+                            " " + currencyLabel(currency),
                     color = if (check.isIssued) RedMain else GreenBright,
-                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold
                 )
                 Row {
-                    TextButton(onClick = onSetReminder, contentPadding = PaddingValues(4.dp)) { Text("🔔", fontSize = 14.sp) }
-                    TextButton(onClick = onEdit, contentPadding = PaddingValues(4.dp)) { Text("✏️", fontSize = 14.sp) }
-                    TextButton(onClick = onDelete, contentPadding = PaddingValues(4.dp)) { Text("🗑️", fontSize = 14.sp) }
+                    TextButton(onClick = onSetReminder,
+                        contentPadding = PaddingValues(4.dp)) {
+                        Text("🔔", fontSize = 14.sp)
+                    }
+                    TextButton(onClick = onEdit,
+                        contentPadding = PaddingValues(4.dp)) {
+                        Text("✏️", fontSize = 14.sp)
+                    }
+                    TextButton(onClick = onDelete,
+                        contentPadding = PaddingValues(4.dp)) {
+                        Text("🗑️", fontSize = 14.sp)
+                    }
                 }
             }
         }
@@ -376,29 +468,40 @@ fun AddCheckDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(when {
-            existing != null -> "ویرایش چک"
-            isIssued -> "افزودن چک صادر شده"
-            else -> "افزودن چک دریافت شده"
-        }) },
+        title = {
+            Text(when {
+                existing != null -> "ویرایش چک"
+                isIssued -> "افزودن چک صادر شده"
+                else -> "افزودن چک دریافت شده"
+            })
+        },
         text = {
             Column {
-                OutlinedTextField(value = title, onValueChange = { title = it },
-                    label = { Text("عنوان") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = title, onValueChange = { title = it },
+                    label = { Text("عنوان") },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = amount,
+                OutlinedTextField(
+                    value = amount,
                     onValueChange = { amount = it.filter { c -> c.isDigit() } },
                     label = { Text("مبلغ (${currencyLabel(currency)})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth())
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = DateConverter.format(date, calendarType),
+                OutlinedTextField(
+                    value = DateConverter.format(date, calendarType),
                     onValueChange = {}, readOnly = true,
                     label = { Text("تاریخ") },
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) { Text("📅", fontSize = 18.sp) }
-                    })
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Text("📅", fontSize = 18.sp)
+                        }
+                    }
+                )
             }
         },
         confirmButton = {
@@ -410,7 +513,9 @@ fun AddCheckDialog(
                 }
             }) { Text("ذخیره") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("لغو") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("لغو") }
+        }
     )
 
     if (showDatePicker) {
@@ -418,12 +523,13 @@ fun AddCheckDialog(
             onDismissRequest = { showDatePicker = false },
             title = { Text("انتخاب تاریخ") },
             text = { DateStepper(calendarType, date) { date = it } },
-            confirmButton = { TextButton(onClick = { showDatePicker = false }) { Text("تایید") } }
+            confirmButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("تایید") }
+            }
         )
     }
 }
 
-// ---------- یادداشت‌ها ----------
 @Composable
 fun NotesTool(
     notes: List<Note>,
@@ -435,7 +541,6 @@ fun NotesTool(
 
     when {
         editingNote != null || isAddingNew -> {
-            // دکمه بازگشت گوشی → بازگشت به لیست یادداشت‌ها
             BackHandler { editingNote = null; isAddingNew = false }
             NoteEditorScreen(
                 note = editingNote,
@@ -443,7 +548,9 @@ fun NotesTool(
                     if (editingNote != null) {
                         val idx = notes.indexOf(editingNote)
                         if (idx >= 0) onNotesChange(
-                            notes.toMutableList().also { it[idx] = editingNote!!.copy(title = title, content = content) }
+                            notes.toMutableList().also {
+                                it[idx] = editingNote!!.copy(title = title, content = content)
+                            }
                         )
                     } else {
                         onNotesChange(notes + Note(
@@ -454,45 +561,56 @@ fun NotesTool(
                     editingNote = null; isAddingNew = false
                 },
                 onDelete = {
-                    if (editingNote != null) {
-                        onNotesChange(notes - editingNote!!)
-                    }
+                    if (editingNote != null) onNotesChange(notes - editingNote!!)
                     editingNote = null; isAddingNew = false
                 },
                 onCancel = { editingNote = null; isAddingNew = false }
             )
         }
         else -> {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
-                        Text("📝 یادداشت‌ها", style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("📝 یادداشت‌ها",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold)
                     }
                 }
                 item {
-                    Button(onClick = { isAddingNew = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("➕ افزودن یادداشت")
-                    }
+                    Button(
+                        onClick = { isAddingNew = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("➕ افزودن یادداشت") }
                 }
                 if (notes.isEmpty()) {
                     item {
-                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                            Text("هنوز یادداشتی ثبت نشده", modifier = Modifier.padding(16.dp), color = Color.Gray)
+                        Card(modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)) {
+                            Text("هنوز یادداشتی ثبت نشده",
+                                modifier = Modifier.padding(16.dp), color = Color.Gray)
                         }
                     }
                 } else {
                     items(notes.reversed()) { n ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { editingNote = n },
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { editingNote = n },
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text("📝", fontSize = 24.sp)
                                 Spacer(Modifier.width(12.dp))
                                 Text(n.title, modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium)
                                 Text("◀️", fontSize = 16.sp)
                             }
                         }
@@ -514,29 +632,34 @@ fun NoteEditorScreen(
     var content by remember { mutableStateOf(note?.content ?: "") }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCancel) { Text("⬅️", fontSize = 20.sp) }
             Text(if (note != null) "ویرایش یادداشت" else "یادداشت جدید",
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold)
         }
-
-        OutlinedTextField(value = title, onValueChange = { title = it },
-            label = { Text("عنوان") }, modifier = Modifier.fillMaxWidth())
-
-        OutlinedTextField(value = content, onValueChange = { content = it },
-            label = { Text("متن یادداشت") }, modifier = Modifier.fillMaxWidth().weight(1f),
-            maxLines = 20)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = title, onValueChange = { title = it },
+            label = { Text("عنوان") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = content, onValueChange = { content = it },
+            label = { Text("متن یادداشت") },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            maxLines = 20
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()) {
             Button(
-                onClick = {
-                    if (title.isNotBlank()) onSave(title, content)
-                },
+                onClick = { if (title.isNotBlank()) onSave(title, content) },
                 modifier = Modifier.weight(1f)
             ) { Text("💾 ذخیره") }
-
             if (note != null) {
                 Button(
                     onClick = { showDeleteConfirm = true },
@@ -554,16 +677,16 @@ fun NoteEditorScreen(
             text = { Text("آیا از حذف این یادداشت اطمینان دارید؟") },
             confirmButton = {
                 TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDelete()
+                    showDeleteConfirm = false; onDelete()
                 }) { Text("بله") }
             },
-            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") } }
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") }
+            }
         )
     }
 }
 
-// ---------- ماشین حساب ----------
 @Composable
 fun CalculatorTool(onBack: () -> Unit) {
     var display by remember { mutableStateOf("0") }
@@ -574,12 +697,11 @@ fun CalculatorTool(onBack: () -> Unit) {
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
-    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as android.content.ClipboardManager
 
     fun calculate(a: Double, b: Double, op: Char): Double? = when (op) {
-        '+' -> a + b
-        '-' -> a - b
-        '×' -> a * b
+        '+' -> a + b; '-' -> a - b; '×' -> a * b
         '÷' -> if (b == 0.0) null else a / b
         else -> null
     }
@@ -594,10 +716,7 @@ fun CalculatorTool(onBack: () -> Unit) {
 
     fun inputDigit(d: Char) {
         errorMsg = null
-        if (justEvaluated) {
-            currentInput = ""
-            justEvaluated = false
-        }
+        if (justEvaluated) { currentInput = ""; justEvaluated = false }
         if (d == '.') {
             if (currentInput.contains('.')) return
             currentInput = if (currentInput.isEmpty()) "0." else currentInput + "."
@@ -614,26 +733,18 @@ fun CalculatorTool(onBack: () -> Unit) {
         if (currentVal == null && previousValue == null) return
         if (currentVal != null && previousValue != null && pendingOp != null) {
             val result = calculate(previousValue!!, currentVal, pendingOp!!)
-            if (result == null) {
-                errorMsg = "خطا: تقسیم بر صفر"
-                return
-            }
+            if (result == null) { errorMsg = "خطا: تقسیم بر صفر"; return }
             previousValue = result
             display = formatNumber(result)
-        } else if (currentVal != null) {
-            previousValue = currentVal
-        }
-        pendingOp = op
-        currentInput = ""
-        justEvaluated = false
+        } else if (currentVal != null) previousValue = currentVal
+        pendingOp = op; currentInput = ""; justEvaluated = false
     }
 
     fun inputPercent() {
         errorMsg = null
         val currentVal = currentInput.toDoubleOrNull() ?: return
         val result = currentVal / 100.0
-        currentInput = result.toString()
-        display = formatNumber(result)
+        currentInput = result.toString(); display = formatNumber(result)
     }
 
     fun inputEquals() {
@@ -641,25 +752,16 @@ fun CalculatorTool(onBack: () -> Unit) {
         val currentVal = currentInput.toDoubleOrNull()
         if (currentVal != null && previousValue != null && pendingOp != null) {
             val result = calculate(previousValue!!, currentVal, pendingOp!!)
-            if (result == null) {
-                errorMsg = "خطا: تقسیم بر صفر"
-                return
-            }
+            if (result == null) { errorMsg = "خطا: تقسیم بر صفر"; return }
             display = formatNumber(result)
             currentInput = result.toString()
-            previousValue = null
-            pendingOp = null
-            justEvaluated = true
+            previousValue = null; pendingOp = null; justEvaluated = true
         }
     }
 
     fun clearAll() {
-        display = "0"
-        currentInput = ""
-        previousValue = null
-        pendingOp = null
-        justEvaluated = false
-        errorMsg = null
+        display = "0"; currentInput = ""; previousValue = null
+        pendingOp = null; justEvaluated = false; errorMsg = null
     }
 
     fun backspace() {
@@ -670,22 +772,25 @@ fun CalculatorTool(onBack: () -> Unit) {
 
     fun copyResult() {
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("calc", display))
-        android.widget.Toast.makeText(context, "نتیجه کپی شد", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, "نتیجه کپی شد",
+            android.widget.Toast.LENGTH_SHORT).show()
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
-            Text("🧮 ماشین حساب", style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("🧮 ماشین حساب",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-
-        // نمایشگر
         Card(
             modifier = Modifier.fillMaxWidth().height(120.dp),
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -693,26 +798,25 @@ fun CalculatorTool(onBack: () -> Unit) {
                 horizontalAlignment = Alignment.End
             ) {
                 if (pendingOp != null && previousValue != null) {
-                    Text(
-                        "${formatNumber(previousValue!!)} $pendingOp",
+                    Text("${formatNumber(previousValue!!)} $pendingOp",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                            .copy(alpha = 0.7f))
                 }
                 Text(
                     display,
                     style = if (display.length > 12) MaterialTheme.typography.headlineSmall
-                            else MaterialTheme.typography.headlineLarge,
+                    else MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     textAlign = TextAlign.End
                 )
                 if (errorMsg != null) {
-                    Text(errorMsg!!, style = MaterialTheme.typography.bodySmall, color = RedMain)
+                    Text(errorMsg!!, style = MaterialTheme.typography.bodySmall,
+                        color = RedMain)
                 }
             }
         }
-
         Spacer(Modifier.height(12.dp))
 
         val btnMod = Modifier.weight(1f).height(56.dp).padding(2.dp)
@@ -767,9 +871,7 @@ fun CalcBtn(
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
             contentPadding = PaddingValues(0.dp)
-        ) {
-            Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
+        ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
     } else {
         Button(
             onClick = onClick,
@@ -777,8 +879,7 @@ fun CalcBtn(
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = bgColor),
             contentPadding = PaddingValues(0.dp)
-        ) {
-            Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        }
+        ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            color = Color.White) }
     }
 }
