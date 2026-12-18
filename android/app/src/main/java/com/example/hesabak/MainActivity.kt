@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -214,7 +215,6 @@ fun HomeScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // کارت خلاصه مالی
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -243,7 +243,6 @@ fun HomeScreen(
             }
         }
 
-        // دکمه‌های افزودن
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = onAddExpense,
@@ -259,10 +258,8 @@ fun HomeScreen(
             ) { Text("➕ درآمد", fontWeight = FontWeight.Bold) }
         }
 
-        // یادآور با زمان‌بندی
         ReminderCard(context = context)
 
-        // لیست تراکنش‌ها
         Text("تراکنش‌های اخیر", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (transactions.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -433,7 +430,6 @@ fun ReportsScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // نمودار میله‌ای ساده
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("مقایسه درآمد و هزینه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
