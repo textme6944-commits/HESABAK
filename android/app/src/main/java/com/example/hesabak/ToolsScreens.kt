@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +29,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+
+data class ToolItem(val icon: String, val title: String, val id: String)
 
 @Composable
 fun ToolsScreen(
@@ -69,73 +74,59 @@ fun ToolsScreen(
 
 @Composable
 fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Text("🛠️ ابزارها",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold)
-        }
-        item {
-            ToolCard("📅", "تبدیل تاریخ", "میلادی به شمسی و قمری و برعکس") {
-                onToolClick("date")
-            }
-        }
-        item {
-            ToolCard("💳", "چک‌ها", "مدیریت چک‌های صادر شده و دریافت شده") {
-                onToolClick("checks")
-            }
-        }
-        item {
-            ToolCard("🛡️", "بیمه‌نامه‌ها", "مدیریت بیمه‌نامه‌های شخصی") {
-                onToolClick("insurance")
-            }
-        }
-        item {
-            ToolCard("📝", "یادداشت‌ها", "ثبت یادداشت‌های شخصی") {
-                onToolClick("notes")
-            }
-        }
-        item {
-            ToolCard("🧮", "ماشین حساب", "چهار عمل اصلی و درصد") {
-                onToolClick("calculator")
-            }
-        }
-        item {
-            ToolCard("📊", "آمار دلار و طلا", "نرخ لحظه‌ای ارز و طلا") {
-                onToolClick("market")
-            }
-        }
-        item {
-            ToolCard("🗓️", "تقویم شمسی", "تقویم با مناسبت‌ها") {
-                onToolClick("calendar")
+    val tools = listOf(
+        ToolItem("📅", "تبدیل تاریخ", "date"),
+        ToolItem("💳", "چک‌ها", "checks"),
+        ToolItem("🛡️", "بیمه‌نامه", "insurance"),
+        ToolItem("📝", "یادداشت", "notes"),
+        ToolItem("🧮", "ماشین حساب", "calculator"),
+        ToolItem("📊", "دلار و طلا", "market"),
+        ToolItem("🗓️", "تقویم", "calendar")
+    )
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("🛠️ ابزارها",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(tools) { tool ->
+                ToolGridCard(tool.icon, tool.title) { onToolClick(tool.id) }
             }
         }
     }
 }
 
 @Composable
-fun ToolCard(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
+fun ToolGridCard(icon: String, title: String, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp)
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(icon, fontSize = 32.sp)
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray)
-            }
-            Text("◀️", fontSize = 18.sp)
+            Text(icon, fontSize = 44.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(title,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2)
         }
     }
 }
