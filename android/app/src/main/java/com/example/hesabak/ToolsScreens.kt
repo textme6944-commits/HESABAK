@@ -1,0 +1,565 @@
+package com.example.hesabak
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+
+@Composable
+fun ToolsScreen(
+    calendarType: CalendarType,
+    currency: Currency,
+    checks: List<Check>,
+    notes: List<Note>,
+    onChecksChange: (List<Check>) -> Unit,
+    onNotesChange: (List<Note>) -> Unit
+) {
+    var activeTool by remember { mutableStateOf<String?>(null) }
+
+    when (activeTool) {
+        null -> ToolsMenuScreen(onToolClick = { activeTool = it })
+        "date" -> DateConversionTool(calendarType, onBack = { activeTool = null })
+        "checks" -> ChecksTool(
+            checks = checks,
+            calendarType = calendarType,
+            currency = currency,
+            onChecksChange = onChecksChange,
+            onBack = { activeTool = null }
+        )
+        "notes" -> NotesTool(
+            notes = notes,
+            onNotesChange = onNotesChange,
+            onBack = { activeTool = null }
+        )
+    }
+}
+
+@Composable
+fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("🛠️ ابزارها", style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        item {
+            ToolCard("📅", "تبدیل تاریخ", "تبدیل میلادی به شمسی و قمری و برعکس") {
+                onToolClick("date")
+            }
+        }
+        item {
+            ToolCard("💳", "چک‌ها", "مدیریت چک‌های صادر شده و دریافت شده") {
+                onToolClick("checks")
+            }
+        }
+        item {
+            ToolCard("📝", "یادداشت‌ها", "ثبت یادداشت‌های شخصی") {
+                onToolClick("notes")
+            }
+        }
+    }
+}
+
+@Composable
+fun ToolCard(icon: String, title: String, subtitle: String, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, fontSize = 32.sp)
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            }
+            Text("◀️", fontSize = 18.sp)
+        }
+    }
+}
+
+// ---------- تبدیل تاریخ ----------
+@Composable
+fun DateConversionTool(initialCalendar: CalendarType, onBack: () -> Unit) {
+    var sourceCal by remember { mutableStateOf(initialCalendar) }
+    var targetCal by remember {
+        mutableStateOf(if (initialCalendar == CalendarType.JALALI) CalendarType.GREGORIAN else CalendarType.JALALI)
+    }
+    var sourceDate by remember { mutableStateOf(LocalDate.now()) }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
+                Text("📅 تبدیل تاریخ", style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("از تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CalendarType.values().forEach { cal ->
+                            FilterChip(selected = sourceCal == cal, onClick = { sourceCal = cal },
+                                label = { Text(when (cal) {
+                                    CalendarType.GREGORIAN -> "میلادی"
+                                    CalendarType.JALALI -> "شمسی"
+                                    CalendarType.HIJRI -> "قمری"
+                                }) })
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+
+                    DateStepper(sourceCal, sourceDate) { sourceDate = it }
+
+                    Spacer(Modifier.height(16.dp))
+                    Text("به تقویم:", fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CalendarType.values().forEach { cal ->
+                            FilterChip(selected = targetCal == cal, onClick = { targetCal = cal },
+                                label = { Text(when (cal) {
+                                    CalendarType.GREGORIAN -> "میلادی"
+                                    CalendarType.JALALI -> "شمسی"
+                                    CalendarType.HIJRI -> "قمری"
+                                }) })
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("نتیجه:", style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.height(4.dp))
+                            Text(DateConverter.format(sourceDate, targetCal),
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.height(4.dp))
+                            val (y, m, d) = DateConverter.components(sourceDate, targetCal)
+                            Text("${d} ${DateConverter.getMonthName(m, targetCal)} $y",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- چک‌ها ----------
+@Composable
+fun ChecksTool(
+    checks: List<Check>,
+    calendarType: CalendarType,
+    currency: Currency,
+    onChecksChange: (List<Check>) -> Unit,
+    onBack: () -> Unit
+) {
+    var selectedTab by remember { mutableStateOf(0) } // 0 = صادر شده، 1 = دریافت شده
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingCheck by remember { mutableStateOf<Check?>(null) }
+    var checkToDelete by remember { mutableStateOf<Check?>(null) }
+    var reminderCheck by remember { mutableStateOf<Check?>(null) }
+
+    val context = LocalContext.current
+    val filtered = checks.filter { if (selectedTab == 0) it.isIssued else !it.isIssued }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
+                Text("💳 چک‌ها", style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FilterChip(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                    label = { Text("صادر شده") }, modifier = Modifier.weight(1f))
+                FilterChip(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                    label = { Text("دریافت شده") }, modifier = Modifier.weight(1f))
+            }
+        }
+        item {
+            Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("➕ افزودن چک")
+            }
+        }
+        if (filtered.isEmpty()) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Text("هنوز چکی ثبت نشده", modifier = Modifier.padding(16.dp), color = Color.Gray)
+                }
+            }
+        } else {
+            items(filtered.reversed()) { c ->
+                CheckRow(c, calendarType, currency,
+                    onEdit = { editingCheck = c },
+                    onDelete = { checkToDelete = c },
+                    onSetReminder = { reminderCheck = c }
+                )
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AddCheckDialog(
+            isIssued = selectedTab == 0,
+            existing = editingCheck,
+            calendarType = calendarType,
+            currency = currency,
+            onDismiss = { showAddDialog = false; editingCheck = null },
+            onConfirm = { title, amountToman, date ->
+                if (editingCheck != null) {
+                    val idx = checks.indexOf(editingCheck)
+                    if (idx >= 0) onChecksChange(
+                        checks.toMutableList().also { it[idx] = editingCheck!!.copy(
+                            title = title, amount = amountToman, date = date
+                        ) }
+                    )
+                } else {
+                    onChecksChange(checks + Check(
+                        id = System.currentTimeMillis(),
+                        title = title, amount = amountToman, date = date,
+                        isIssued = selectedTab == 0
+                    ))
+                }
+                showAddDialog = false; editingCheck = null
+            }
+        )
+    }
+
+    if (checkToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { checkToDelete = null },
+            title = { Text("حذف چک") },
+            text = { Text("آیا از حذف «${checkToDelete!!.title}» اطمینان دارید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChecksChange(checks - checkToDelete!!)
+                    checkToDelete = null
+                }) { Text("بله") }
+            },
+            dismissButton = { TextButton(onClick = { checkToDelete = null }) { Text("خیر") } }
+        )
+    }
+
+    if (reminderCheck != null) {
+        ReminderDateDialog(
+            calendarType = calendarType,
+            initialDate = LocalDate.now().plusDays(1),
+            onDismiss = { reminderCheck = null },
+            onConfirm = { targetDate ->
+                val c = reminderCheck!!
+                val targetTime = targetDate.atTime(9, 0)
+                val triggerMs = targetTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val delayMs = triggerMs - System.currentTimeMillis()
+                if (delayMs > 0) {
+                    val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+                        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                        .setInputData(workDataOf(
+                            "title" to "حسابک - چک ${c.title}",
+                            "content" to "یادآور چک: ${c.title}"
+                        ))
+                        .build()
+                    WorkManager.getInstance(context).enqueue(request)
+                    val idx = checks.indexOf(c)
+                    if (idx >= 0) {
+                        onChecksChange(checks.toMutableList().also { it[idx] = c.copy(reminderAt = triggerMs) })
+                    }
+                }
+                reminderCheck = null
+            }
+        )
+    }
+}
+
+@Composable
+fun CheckRow(
+    check: Check,
+    calendarType: CalendarType,
+    currency: Currency,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onSetReminder: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text = if (check.isIssued) "📤" else "📥", fontSize = 24.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(check.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(DateConverter.formatShort(check.date, calendarType),
+                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                if (check.reminderAt != null) {
+                    val rd = Instant.ofEpochMilli(check.reminderAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                    Text("🔔 ${DateConverter.formatShort(rd, calendarType)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = formatMoney(displayAmount(check.amount, currency)) + " " + currencyLabel(currency),
+                    color = if (check.isIssued) RedMain else GreenBright,
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold
+                )
+                Row {
+                    TextButton(onClick = onSetReminder, contentPadding = PaddingValues(4.dp)) { Text("🔔", fontSize = 14.sp) }
+                    TextButton(onClick = onEdit, contentPadding = PaddingValues(4.dp)) { Text("✏️", fontSize = 14.sp) }
+                    TextButton(onClick = onDelete, contentPadding = PaddingValues(4.dp)) { Text("🗑️", fontSize = 14.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AddCheckDialog(
+    isIssued: Boolean,
+    existing: Check?,
+    calendarType: CalendarType,
+    currency: Currency,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Long, LocalDate) -> Unit
+) {
+    var title by remember { mutableStateOf(existing?.title ?: "") }
+    var amount by remember {
+        mutableStateOf(existing?.let { displayAmount(it.amount, currency).toString() } ?: "")
+    }
+    var date by remember { mutableStateOf(existing?.date ?: LocalDate.now()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(when {
+            existing != null -> "ویرایش چک"
+            isIssued -> "افزودن چک صادر شده"
+            else -> "افزودن چک دریافت شده"
+        }) },
+        text = {
+            Column {
+                OutlinedTextField(value = title, onValueChange = { title = it },
+                    label = { Text("عنوان") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = amount,
+                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                    label = { Text("مبلغ (${currencyLabel(currency)})") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = DateConverter.format(date, calendarType),
+                    onValueChange = {}, readOnly = true,
+                    label = { Text("تاریخ") },
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) { Text("📅", fontSize = 18.sp) }
+                    })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val displayAmt = amount.toLongOrNull() ?: 0
+                if (title.isNotBlank() && displayAmt > 0) {
+                    val tomanAmt = toToman(displayAmt, currency)
+                    if (tomanAmt > 0) onConfirm(title, tomanAmt, date)
+                }
+            }) { Text("ذخیره") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("لغو") } }
+    )
+
+    if (showDatePicker) {
+        AlertDialog(
+            onDismissRequest = { showDatePicker = false },
+            title = { Text("انتخاب تاریخ") },
+            text = { DateStepper(calendarType, date) { date = it } },
+            confirmButton = { TextButton(onClick = { showDatePicker = false }) { Text("تایید") } }
+        )
+    }
+}
+
+// ---------- یادداشت‌ها ----------
+@Composable
+fun NotesTool(
+    notes: List<Note>,
+    onNotesChange: (List<Note>) -> Unit,
+    onBack: () -> Unit
+) {
+    var editingNote by remember { mutableStateOf<Note?>(null) }
+    var isAddingNew by remember { mutableStateOf(false) }
+    var noteToDelete by remember { mutableStateOf<Note?>(null) }
+
+    when {
+        editingNote != null || isAddingNew -> {
+            NoteEditorScreen(
+                note = editingNote,
+                onSave = { title, content ->
+                    if (editingNote != null) {
+                        val idx = notes.indexOf(editingNote)
+                        if (idx >= 0) onNotesChange(
+                            notes.toMutableList().also { it[idx] = editingNote!!.copy(title = title, content = content) }
+                        )
+                    } else {
+                        onNotesChange(notes + Note(
+                            id = System.currentTimeMillis(),
+                            title = title, content = content
+                        ))
+                    }
+                    editingNote = null; isAddingNew = false
+                },
+                onDelete = {
+                    if (editingNote != null) {
+                        onNotesChange(notes - editingNote!!)
+                    }
+                    editingNote = null; isAddingNew = false
+                },
+                onCancel = { editingNote = null; isAddingNew = false }
+            )
+        }
+        else -> {
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) { Text("⬅️", fontSize = 20.sp) }
+                        Text("📝 یادداشت‌ها", style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                item {
+                    Button(onClick = { isAddingNew = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("➕ افزودن یادداشت")
+                    }
+                }
+                if (notes.isEmpty()) {
+                    item {
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Text("هنوز یادداشتی ثبت نشده", modifier = Modifier.padding(16.dp), color = Color.Gray)
+                        }
+                    }
+                } else {
+                    items(notes.reversed()) { n ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { editingNote = n },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("📝", fontSize = 24.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Text(n.title, modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Text("◀️", fontSize = 16.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (noteToDelete != null) {
+        AlertDialog(
+            onDismissRequest = { noteToDelete = null },
+            title = { Text("حذف یادداشت") },
+            text = { Text("آیا از حذف «${noteToDelete!!.title}» اطمینان دارید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onNotesChange(notes - noteToDelete!!)
+                    noteToDelete = null
+                }) { Text("بله") }
+            },
+            dismissButton = { TextButton(onClick = { noteToDelete = null }) { Text("خیر") } }
+        )
+    }
+}
+
+@Composable
+fun NoteEditorScreen(
+    note: Note?,
+    onSave: (String, String) -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit
+) {
+    var title by remember { mutableStateOf(note?.title ?: "") }
+    var content by remember { mutableStateOf(note?.content ?: "") }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel) { Text("⬅️", fontSize = 20.sp) }
+            Text(if (note != null) "ویرایش یادداشت" else "یادداشت جدید",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+
+        OutlinedTextField(value = title, onValueChange = { title = it },
+            label = { Text("عنوان") }, modifier = Modifier.fillMaxWidth())
+
+        OutlinedTextField(value = content, onValueChange = { content = it },
+            label = { Text("متن یادداشت") }, modifier = Modifier.fillMaxWidth().weight(1f),
+            maxLines = 20)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = {
+                    if (title.isNotBlank()) onSave(title, content)
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("💾 ذخیره") }
+
+            if (note != null) {
+                Button(
+                    onClick = { showDeleteConfirm = true },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = RedMain)
+                ) { Text("🗑️ حذف") }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("حذف یادداشت") },
+            text = { Text("آیا از حذف این یادداشت اطمینان دارید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirm = false
+                    onDelete()
+                }) { Text("بله") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") } }
+        )
+    }
+}
