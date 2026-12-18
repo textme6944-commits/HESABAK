@@ -55,7 +55,7 @@ val OrangeBright = Color(0xFFF57C00)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { HesabakApp() }
+        setContent { KharjdanApp() }
     }
 }
 
@@ -94,7 +94,7 @@ fun categoryList(isIncome: Boolean): List<String> =
     else listOf("قسط", "وام", "تعهد مالی")
 
 @Composable
-fun HesabakApp() {
+fun KharjdanApp() {
     val appContext = LocalContext.current
     var darkMode by remember { mutableStateOf(true) }
     val store = remember { TransactionStore(appContext) }
@@ -125,7 +125,7 @@ fun HesabakApp() {
 }
 
 @Composable
-fun HesabakTopBar() {
+fun KharjdanTopBar() {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -156,7 +156,7 @@ fun HesabakTopBar() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("💰", fontSize = 18.sp)
                 Spacer(Modifier.width(6.dp))
-                Text("حسابک", color = Color.White,
+                Text("خرج‌دان", color = Color.White,
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
             Spacer(Modifier.weight(1f))
@@ -254,7 +254,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     }
 
     Scaffold(
-        topBar = { HesabakTopBar() },
+        topBar = { KharjdanTopBar() },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = selectedTab == 0,
@@ -414,7 +414,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
                     val request = OneTimeWorkRequestBuilder<ReminderWorker>()
                         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(
-                            "title" to "حسابک - ${tx.title}",
+                            "title" to "خرج‌دان - ${tx.title}",
                             "content" to "یادآور: ${tx.title} (${tx.category})"
                         ))
                         .build()
@@ -1237,7 +1237,7 @@ fun SettingsScreen(
                 ) {
                     Text("ℹ️", fontSize = 20.sp)
                     Spacer(Modifier.width(12.dp))
-                    Text("درباره حسابک",
+                    Text("درباره خرج‌دان",
                         modifier = Modifier.weight(1f),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium)
@@ -1374,6 +1374,10 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium)
                     Text("• تم تاریک به‌عنوان پیش‌فرض",
                         style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(10.dp))
+                    Text("تغییر نام: خرج‌دان",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary)
                 }
             },
             confirmButton = {
@@ -1387,7 +1391,7 @@ fun SettingsScreen(
     if (showAboutDialog) {
         AlertDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = { Text("ℹ️ درباره حسابک") },
+            title = { Text("ℹ️ درباره خرج‌دان") },
             text = {
                 Column {
                     Text("نسخه 3.0 - مدیریت مالی شخصی",
