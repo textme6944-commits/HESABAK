@@ -40,16 +40,17 @@ object DateConverter {
 
     fun fromComponents(year: Int, month: Int, day: Int, calendar: CalendarType): LocalDate? {
         return try {
-            val maxDay = getDaysInMonth(year, month, calendar)
+            val clampedMonth = month.coerceIn(1, 12)
+            val maxDay = getDaysInMonth(year, clampedMonth, calendar)
             val clampedDay = day.coerceIn(1, maxDay)
             when (calendar) {
-                CalendarType.GREGORIAN -> LocalDate.of(year, month, clampedDay)
+                CalendarType.GREGORIAN -> LocalDate.of(year, clampedMonth, clampedDay)
                 CalendarType.JALALI -> {
-                    val (gy, gm, gd) = jalaliToGregorian(year, month, clampedDay)
+                    val (gy, gm, gd) = jalaliToGregorian(year, clampedMonth, clampedDay)
                     LocalDate.of(gy, gm, gd)
                 }
                 CalendarType.HIJRI -> {
-                    val (gy, gm, gd) = hijriToGregorian(year, month, clampedDay)
+                    val (gy, gm, gd) = hijriToGregorian(year, clampedMonth, clampedDay)
                     LocalDate.of(gy, gm, gd)
                 }
             }
@@ -59,14 +60,18 @@ object DateConverter {
     fun getDaysInMonth(year: Int, month: Int, calendar: CalendarType): Int {
         return when (calendar) {
             CalendarType.GREGORIAN -> try {
-                java.time.YearMonth.of(year, month).lengthOfMonth()
+                java.time.YearMonth.of(year, month.coerceIn(1, 12)).lengthOfMonth()
             } catch (e: Exception) { 30 }
             CalendarType.JALALI -> when {
                 month <= 6 -> 31
                 month <= 11 -> 30
                 else -> if (isJalaliLeap(year)) 30 else 29
             }
-            CalendarType.HIJRI -> if (month % 2 == 1) 30 else 29
+            CalendarType.HIJRI -> when {
+                month % 2 == 1 -> 30
+                month == 12 && isHijriLeap(year) -> 30
+                else -> 29
+            }
         }
     }
 
@@ -75,20 +80,28 @@ object DateConverter {
         return r in listOf(1, 5, 9, 13, 17, 22, 26, 30)
     }
 
-    fun getMonthName(month: Int, calendar: CalendarType): String = when (calendar) {
-        CalendarType.JALALI -> listOf(
-            "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-            "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
-        )[month - 1]
-        CalendarType.GREGORIAN -> listOf(
-            "ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن",
-            "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
-        )[month - 1]
-        CalendarType.HIJRI -> listOf(
-            "محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی",
-            "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان",
-            "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه"
-        )[month - 1]
+    private fun isHijriLeap(year: Int): Boolean {
+        val r = year % 30
+        return r in listOf(2, 5, 7, 10, 13, 16, 18, 21, 24, 26, 29)
+    }
+
+    fun getMonthName(month: Int, calendar: CalendarType): String {
+        val m = month.coerceIn(1, 12)
+        return when (calendar) {
+            CalendarType.JALALI -> listOf(
+                "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+            )[m - 1]
+            CalendarType.GREGORIAN -> listOf(
+                "ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن",
+                "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"
+            )[m - 1]
+            CalendarType.HIJRI -> listOf(
+                "محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی",
+                "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان",
+                "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه"
+            )[m - 1]
+        }
     }
 
     fun gregorianToJalali(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
@@ -137,6 +150,7 @@ object DateConverter {
         return Triple(gy, gm, gd)
     }
 
+    // الگوریتم صحیح تقویم هجری قمری (جدولی / کویتی)
     fun gregorianToHijri(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
         var y = gy
         var m = gm
@@ -144,35 +158,60 @@ object DateConverter {
         val a = y / 100
         val b = 2 - a + a / 4
         val jd = (365.25 * (y + 4716)).toInt() + (30.6001 * (m + 1)).toInt() + gd + b - 1524
-        val l = jd - 1948440 + 10632
-        val n = (l - 1) / 10631
-        val l2 = l - 10631 * n + 354
-        val j = when {
-            l2 in 1..354 -> 1
-            l2 == 355 -> 2
-            else -> ((l2 - 354) / 30) + 1
+
+        // مبدأ تقویم هجری: ۱ محرم ۱ هجری = JD 1948440
+        val daysSinceEpoch = jd - 1948440L
+
+        // سال هجری بر اساس چرخه ۳۰ ساله (۱۱ سال کبیسه)
+        val year = ((30L * daysSinceEpoch + 10646L) / 10631L).toInt()
+
+        // اولین روز سال هجری (JD)
+        val firstDayOfYear = 1948440L + 354L * (year - 1) + (3L + 11L * year) / 30L
+
+        var daysIntoYear = (jd - firstDayOfYear).toInt()
+        if (daysIntoYear < 0) daysIntoYear = 0
+
+        val leap = isHijriLeap(year)
+        var month = 1
+        while (month <= 12) {
+            val monthLen = when {
+                month % 2 == 1 -> 30
+                month == 12 && leap -> 30
+                else -> 29
+            }
+            if (daysIntoYear < monthLen) break
+            daysIntoYear -= monthLen
+            month++
         }
-        val hy = n * 30 + j - 30
-        val hm = if (j <= 12) j else j - 12
-        val hd = l2 - when {
-            j <= 6 -> (j - 1) * 30
-            else -> 180 + (j - 7) * 29
-        }
-        return Triple(hy, hm, hd)
+        val day = daysIntoYear + 1
+        return Triple(year, month.coerceIn(1, 12), day.coerceIn(1, 30))
     }
 
     fun hijriToGregorian(hy: Int, hm: Int, hd: Int): Triple<Int, Int, Int> {
-        val jd = hd + (29.5 * (hm - 1)).toInt() + (hy - 1) * 354 + (3 + 11 * hy) / 30 + 1948440 - 385
-        val a = jd + 32044
-        val b = (4 * a + 3) / 146097
-        val c = a - 146097 * b / 4
-        val d = (4 * c + 3) / 1461
-        val e = c - 1461 * d / 4
-        val m = (5 * e + 2) / 153
-        val gd = e - (153 * m + 2) / 5 + 1
-        val gm = m + 3 - 12 * (m / 10)
-        val gy = 100 * b + d - 4800 + m / 10
-        return Triple(gy, gm, gd)
+        val firstDayOfYear = 1948440L + 354L * (hy - 1) + (3L + 11L * hy) / 30L
+        var daysIntoYear = (hd - 1)
+        val leap = isHijriLeap(hy)
+        for (month in 1 until hm) {
+            daysIntoYear += when {
+                month % 2 == 1 -> 30
+                month == 12 && leap -> 30
+                else -> 29
+            }
+        }
+        val jd = (firstDayOfYear + daysIntoYear).toInt()
+
+        // تبدیل JD به میلادی
+        var l = jd + 68569
+        val n = (4 * l) / 146097
+        l = l - (146097 * n + 3) / 4
+        val i = (4000 * (l + 1)) / 1461001
+        l = l - (1461 * i) / 4 + 31
+        val j = (80 * l) / 2447
+        val day = l - (2447 * j) / 80
+        l = j / 11
+        val month = j + 2 - 12 * l
+        val year = 100 * (n - 49) + i + l
+        return Triple(year, month, day)
     }
 }
 
