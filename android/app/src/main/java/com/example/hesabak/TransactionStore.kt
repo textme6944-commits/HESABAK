@@ -15,6 +15,7 @@ val Context.dataStore by preferencesDataStore(name = "hesabak_data")
 class TransactionStore(private val context: Context) {
     private val TX_KEY = stringPreferencesKey("transactions")
     private val CAL_KEY = stringPreferencesKey("calendar_type")
+    private val CUR_KEY = stringPreferencesKey("currency")
 
     val transactions: Flow<List<Transaction>> = context.dataStore.data.map { prefs ->
         parseTransactions(prefs[TX_KEY] ?: "[]")
@@ -28,6 +29,13 @@ class TransactionStore(private val context: Context) {
         }
     }
 
+    val currency: Flow<Currency> = context.dataStore.data.map { prefs ->
+        when (prefs[CUR_KEY] ?: "TOMAN") {
+            "RIAL" -> Currency.RIAL
+            else -> Currency.TOMAN
+        }
+    }
+
     suspend fun saveTransactions(list: List<Transaction>) {
         context.dataStore.edit { prefs ->
             val arr = JSONArray()
@@ -38,6 +46,7 @@ class TransactionStore(private val context: Context) {
                 obj.put("amount", tx.amount)
                 obj.put("isIncome", tx.isIncome)
                 obj.put("date", tx.date.toString())
+                obj.put("category", tx.category)
                 tx.reminderAt?.let { obj.put("reminderAt", it) }
                 arr.put(obj)
             }
@@ -47,6 +56,10 @@ class TransactionStore(private val context: Context) {
 
     suspend fun saveCalendarType(type: CalendarType) {
         context.dataStore.edit { prefs -> prefs[CAL_KEY] = type.name }
+    }
+
+    suspend fun saveCurrency(c: Currency) {
+        context.dataStore.edit { prefs -> prefs[CUR_KEY] = c.name }
     }
 
     private fun parseTransactions(json: String): List<Transaction> {
@@ -62,6 +75,7 @@ class TransactionStore(private val context: Context) {
                         amount = obj.getLong("amount"),
                         isIncome = obj.getBoolean("isIncome"),
                         date = LocalDate.parse(obj.getString("date")),
+                        category = obj.optString("category", ""),
                         reminderAt = if (obj.has("reminderAt")) obj.getLong("reminderAt") else null
                     )
                 )
