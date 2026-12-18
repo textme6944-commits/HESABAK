@@ -186,7 +186,7 @@ fun ChecksTool(
     onChecksChange: (List<Check>) -> Unit,
     onBack: () -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(0) } // 0 = صادر شده، 1 = دریافت شده
+    var selectedTab by remember { mutableStateOf(0) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingCheck by remember { mutableStateOf<Check?>(null) }
     var checkToDelete by remember { mutableStateOf<Check?>(null) }
@@ -212,7 +212,7 @@ fun ChecksTool(
             }
         }
         item {
-            Button(onClick = { showAddDialog = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { showAddDialog = true; editingCheck = null }, modifier = Modifier.fillMaxWidth()) {
                 Text("➕ افزودن چک")
             }
         }
@@ -225,7 +225,7 @@ fun ChecksTool(
         } else {
             items(filtered.reversed()) { c ->
                 CheckRow(c, calendarType, currency,
-                    onEdit = { editingCheck = c },
+                    onEdit = { editingCheck = c; showAddDialog = true },
                     onDelete = { checkToDelete = c },
                     onSetReminder = { reminderCheck = c }
                 )
@@ -419,7 +419,6 @@ fun NotesTool(
 ) {
     var editingNote by remember { mutableStateOf<Note?>(null) }
     var isAddingNew by remember { mutableStateOf(false) }
-    var noteToDelete by remember { mutableStateOf<Note?>(null) }
 
     when {
         editingNote != null || isAddingNew -> {
@@ -486,21 +485,6 @@ fun NotesTool(
                 }
             }
         }
-    }
-
-    if (noteToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { noteToDelete = null },
-            title = { Text("حذف یادداشت") },
-            text = { Text("آیا از حذف «${noteToDelete!!.title}» اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onNotesChange(notes - noteToDelete!!)
-                    noteToDelete = null
-                }) { Text("بله") }
-            },
-            dismissButton = { TextButton(onClick = { noteToDelete = null }) { Text("خیر") } }
-        )
     }
 }
 
