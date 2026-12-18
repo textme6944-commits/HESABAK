@@ -19,11 +19,10 @@ class ReminderWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val title = inputData.getString("title") ?: "حسابک"
+        val title = inputData.getString("title") ?: "خرج‌دان"
         val content = inputData.getString("content") ?: "یادآور"
         val remainingShowsInput = inputData.getInt("remaining_shows", -1)
 
-        // خواندن تنظیمات اعلان از DataStore
         val prefs = applicationContext.dataStore.data.first()
         val enabled = prefs[NOTIF_ENABLED_KEY] ?: true
         if (!enabled) return Result.success()
@@ -37,7 +36,6 @@ class ReminderWorker(
 
         showNotification(title, content)
 
-        // اگر باید تکرار شود، کار بعدی را زمان‌بندی کن
         if (remainingShowsCurrent > 1) {
             val intervalMs = when (intervalUnit) {
                 "MINUTE" -> intervalValue * 60_000L
