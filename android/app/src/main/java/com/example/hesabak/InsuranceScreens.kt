@@ -1,6 +1,5 @@
 package com.example.hesabak
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,6 +34,7 @@ fun InsuranceTool(
     var editing by remember { mutableStateOf<Insurance?>(null) }
     var toDelete by remember { mutableStateOf<Insurance?>(null) }
     var reminderTarget by remember { mutableStateOf<Insurance?>(null) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -165,7 +165,6 @@ fun InsuranceTool(
                     .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 val delayMs = triggerMs - System.currentTimeMillis()
                 if (delayMs > 0) {
-                    val ctx = LocalContext.current
                     val req = OneTimeWorkRequestBuilder<ReminderWorker>()
                         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(
@@ -173,7 +172,7 @@ fun InsuranceTool(
                             "content" to "یادآور بیمه‌نامه ${ins.company}"
                         ))
                         .build()
-                    WorkManager.getInstance(ctx).enqueue(req)
+                    WorkManager.getInstance(context).enqueue(req)
                     onInsurancesChange(
                         insurances.map {
                             if (it.id == ins.id) it.copy(reminderAt = triggerMs) else it
