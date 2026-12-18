@@ -48,6 +48,7 @@ val SurfDark = Color(0xFF1B2E1B)
 val GreenSoft = Color(0xFFE8F5E9)
 val BlueSoft = Color(0xFFE3F2FD)
 val LightBlueExpanded = Color(0xFFBBDEFB)
+val OrangeBright = Color(0xFFF57C00)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,7 +154,6 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val store = remember { TransactionStore(context) }
 
-    // بارگذاری اولیه (یک بار)
     LaunchedEffect(Unit) {
         transactions.clear()
         transactions.addAll(store.transactions.first())
@@ -779,6 +779,10 @@ fun SettingsScreen(
     onNotificationSettingsChange: (NotificationSettings) -> Unit
 ) {
     var showNotifDialog by remember { mutableStateOf(false) }
+    var showUpdateDetailsDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
+    var showContactDialog by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
 
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -834,7 +838,6 @@ fun SettingsScreen(
                 }
             }
         }
-        // 🔔 اعلان‌ها
         item {
             Card(
                 modifier = Modifier.fillMaxWidth().clickable { showNotifDialog = true },
@@ -856,46 +859,61 @@ fun SettingsScreen(
                 }
             }
         }
-        // 📋 جزئیات به‌روزرسانی
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("📋 جزئیات به‌روزرسانی", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("نسخه 2.0", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(6.dp))
-                    Text("• بخش چک‌ها (صادر شده / دریافت شده)", style = MaterialTheme.typography.bodySmall)
-                    Text("• بخش یادداشت‌ها با ویرایش و حذف", style = MaterialTheme.typography.bodySmall)
-                    Text("• تبدیل تاریخ میلادی / شمسی / قمری", style = MaterialTheme.typography.bodySmall)
-                    Text("• اعلان‌های تکرارشونده با فاصله زمانی", style = MaterialTheme.typography.bodySmall)
-                    Text("• پشتیبانی از ریال و تومان", style = MaterialTheme.typography.bodySmall)
-                    Text("• رفع اشکالات ذخیره‌سازی", style = MaterialTheme.typography.bodySmall)
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { showUpdateDetailsDialog = true },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("📋", fontSize = 20.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("جزئیات به‌روزرسانی", modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("◀️", fontSize = 16.sp)
                 }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("👤 درباره حسابک", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("نسخه 2.0 - مدیریت مالی شخصی", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("سازنده:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                    Text("t.me/majidm2m2m", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { showAboutDialog = true },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("👤", fontSize = 20.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("درباره حسابک", modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("◀️", fontSize = 16.sp)
                 }
             }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("📞 ارتباط با سازنده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("شماره تماس: ", style = MaterialTheme.typography.bodyMedium)
-                        Text("09146444450", style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { showContactDialog = true },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("📞", fontSize = 20.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("ارتباط با سازنده", modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("◀️", fontSize = 16.sp)
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { showSupportDialog = true },
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("💝", fontSize = 20.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("حمایت مالی", modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("◀️", fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
         }
@@ -909,6 +927,106 @@ fun SettingsScreen(
                 showNotifDialog = false
             },
             onDismiss = { showNotifDialog = false }
+        )
+    }
+
+    if (showUpdateDetailsDialog) {
+        AlertDialog(
+            onDismissRequest = { showUpdateDetailsDialog = false },
+            title = { Text("📋 جزئیات به‌روزرسانی") },
+            text = {
+                Column {
+                    Text("نسخه 2.0", fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(10.dp))
+                    Text("• بخش چک‌ها (صادر شده / دریافت شده)", style = MaterialTheme.typography.bodyMedium)
+                    Text("• بخش یادداشت‌ها با ویرایش و حذف", style = MaterialTheme.typography.bodyMedium)
+                    Text("• تبدیل تاریخ میلادی / شمسی / قمری", style = MaterialTheme.typography.bodyMedium)
+                    Text("• اعلان‌های تکرارشونده با فاصله زمانی", style = MaterialTheme.typography.bodyMedium)
+                    Text("• پشتیبانی از ریال و تومان", style = MaterialTheme.typography.bodyMedium)
+                    Text("• ماشین حساب داخلی", style = MaterialTheme.typography.bodyMedium)
+                    Text("• رفع اشکالات ذخیره‌سازی", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showUpdateDetailsDialog = false }) { Text("بستن") } }
+        )
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = { Text("👤 درباره حسابک") },
+            text = {
+                Column {
+                    Text("نسخه 2.0 - مدیریت مالی شخصی",
+                        style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(12.dp))
+                    Text("سازنده:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Text("t.me/majidm2m2m", color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAboutDialog = false }) { Text("بستن") } }
+        )
+    }
+
+    if (showContactDialog) {
+        AlertDialog(
+            onDismissRequest = { showContactDialog = false },
+            title = { Text("📞 ارتباط با سازنده") },
+            text = {
+                Column {
+                    Text("شماره تماس:", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text("09146444450", style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("برای پیشنهاد، انتقاد یا رفع اشکال با ما در تماس باشید.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showContactDialog = false }) { Text("بستن") } }
+        )
+    }
+
+    if (showSupportDialog) {
+        AlertDialog(
+            onDismissRequest = { showSupportDialog = false },
+            title = { Text("💝 حمایت مالی") },
+            text = {
+                Column {
+                    Text(
+                        "با حمایت مالی خود ما را در پیشبرد اهداف برنامه و برنامه‌های کاربردی دیگر جهت رفاه حال تمام کاربران عزیز یاری کنید.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text("با تشکر", style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(12.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text("شماره کارت:", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.height(4.dp))
+                            Text("6037998142256808",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.height(6.dp))
+                            Text("بنام مجید مهدی پور",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSupportDialog = false }) { Text("بستن") } }
         )
     }
 }
