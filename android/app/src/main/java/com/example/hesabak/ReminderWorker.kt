@@ -71,4 +71,13 @@ class ReminderWorker(
             manager.createNotificationChannel(channel)
         }
 
-        val notification = NotificationCompat
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+
+        manager.notify(System.currentTimeMillis().toInt(), notification)
+    }
+}
