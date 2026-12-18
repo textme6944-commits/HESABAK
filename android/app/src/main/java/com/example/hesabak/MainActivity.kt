@@ -450,4 +450,213 @@ fun ReportsScreen(transactions: List<Transaction>, searchRange: DateRange, calen
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                             Box(modifier = Modifier.width(60.dp).height((income.toFloat() / maxVal * 150).dp.coerceAtLeast(4.dp)).background(GreenBright, RoundedCornerShape(8.dp)))
-                            Spacer(Mod
+                            Spacer(Modifier.height(4.dp))
+                            Text("درآمد", fontWeight = FontWeight.Bold, color = GreenBright)
+                            Text(formatMoney(income), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                            Box(modifier = Modifier.width(60.dp).height((expense.toFloat() / maxVal * 150).dp.coerceAtLeast(4.dp)).background(BlueBright, RoundedCornerShape(8.dp)))
+                            Spacer(Modifier.height(4.dp))
+                            Text("هزینه", fontWeight = FontWeight.Bold, color = BlueBright)
+                            Text(formatMoney(expense), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        item { Text("تعداد: ${filtered.size} تراکنش", fontWeight = FontWeight.Bold) }
+        items(filtered.reversed()) { tx ->
+            TransactionRow(tx, calendarType, {}, {}, {})
+        }
+    }
+}
+
+@Composable
+fun MonthlyScreen(transactions: List<Transaction>, calendarType: CalendarType) {
+    val currentYear = DateConverter.currentYear(calendarType)
+    var selectedYear by remember { mutableStateOf(currentYear) }
+
+    // گروه‌بندی بر اساس تقویم انتخابی
+    val grouped: Map<String, List<Transaction>> = when (calendarType) {
+        CalendarType.GREGORIAN -> transactions.groupBy { "${it.date.year}-${it.date.monthValue.toString().padStart(2, '0')}" }
+        CalendarType.JALALI -> transactions.groupBy {
+            val (jy, jm, _) = DateConverter.gregorianToJalali(it.date.year, it.date.monthValue, it.date.dayOfMonth)
+            "$jy-${jm.toString().padStart(2, '0')}"
+        }
+        CalendarType.HIJRI -> transactions.groupBy {
+            val (hy, hm, _) = DateConverter.gregorianToHijri(it.date.year, it.date.monthValue, it.date.dayOfMonth)
+            "$hy-${hm.toString().padStart(2, '0')}"
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Text("📅 تعهدات ماهیانه", style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconButton(onClick = { selectedYear-- }) { Text("◀️") }
+                Text("سال $selectedYear", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { selectedYear++ }) { Text("▶️") }
+            }
+        }
+        items((1..12).toList()) { month ->
+            val key = "$selectedYear-${month.toString().padStart(2, '0')}"
+            val txList = grouped[key] ?: emptyList()
+            val income = txList.filter { it.isIncome }.sumOf { it.amount }
+            val expense = txList.filter { !it.isIncome }.sumOf { it.amount }
+            val balance = income - expense
+
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(DateConverter.getMonthName(month, calendarType),
+                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        Text("${txList.size} مورد", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("⬆️ درآمد", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            Text(formatMoney(income), fontWeight = FontWeight.Bold, color = GreenBright)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("⬇️ هزینه", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            Text(formatMoney(expense), fontWeight = FontWeight.Bold, color = BlueBright)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("موجودی", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                            Text(formatMoney(balance), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (txList.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        HorizontalDivider()
+                        txList.forEach { tx ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(tx.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    (if (tx.isIncome) "+" else "-") + formatMoney(tx.amount),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (tx.isIncome) GreenBright else RedMain
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit, calendarType: CalendarType, onCalendarChange: (CalendarType) -> Unit) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("⚙️ تنظیمات", style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("🌙 حالت تاریک", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                Switch(checked = darkMode, onCheckedChange = onToggleDark)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // نوع تقویم
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("📅 نوع تقویم", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text("تاریخ‌ها و ماه‌ها به این تقویم نمایش داده می‌شوند", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CalendarType.values().forEach { cal ->
+                        FilterChip(selected = calendarType == cal, onClick = { onCalendarChange(cal) },
+                            label = { Text(when (cal) {
+                                CalendarType.GREGORIAN -> "میلادی"
+                                CalendarType.JALALI -> "شمسی"
+                                CalendarType.HIJRI -> "قمری"
+                            }) })
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // درباره
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("👤 درباره حسابک", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text("نسخه 1.0 - مدیریت مالی شخصی", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                Text("سازنده:", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                Text("t.me/majidm2m2m", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        // ارتباط با سازنده
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("📞 ارتباط با سازنده", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("شماره تماس: ", style = MaterialTheme.typography.bodyMedium)
+                    Text("09146444450", style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AddTransactionDialog(isIncome: Boolean, existing: Transaction?, calendarType: CalendarType, onDismiss: () -> Unit, onConfirm: (String, Long, LocalDate) -> Unit) {
+    var title by remember { mutableStateOf(existing?.title ?: "") }
+    var amount by remember { mutableStateOf(existing?.amount?.toString() ?: "") }
+    var dateText by remember {
+        mutableStateOf(existing?.let { DateConverter.format(it.date, calendarType) } ?: DateConverter.format(LocalDate.now(), calendarType))
+    }
+    var dateError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(when { existing != null -> "ویرایش تراکنش"; isIncome -> "افزودن درآمد"; else -> "افزودن هزینه" }) },
+        text = {
+            Column {
+                OutlinedTextField(value = title, onValueChange = { title = it },
+                    label = { Text("عنوان") }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = amount,
+                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                    label = { Text("مبلغ (تومان)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(value = dateText,
+                    onValueChange = { dateText = it; dateError = false },
+                    label = { Text("تاریخ (${DateConverter.formatHint(calendarType)})") },
+                    isError = dateError,
+                    modifier = Modifier.fillMaxWidth())
+                if (dateError) Text("تاریخ نامعتبر است", color = RedMain, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val amt = amount.toLongOrNull() ?: 0
+                val date = DateConverter.parse(dateText, calendarType)
+                if (date == null) { dateError = true; return@TextButton }
+                if (title.isNotBlank() && amt > 0) onConfirm(title, amt, date)
+            }) { Text("ذخیره") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("لغو") } }
+    )
+}
+
+fun formatMoney(amount: Long): String = String.format("%,d", amount).replace(",", "،")
