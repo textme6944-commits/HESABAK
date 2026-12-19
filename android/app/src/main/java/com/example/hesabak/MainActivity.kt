@@ -174,6 +174,8 @@ fun MalitakTopBar() {
                 Spacer(Modifier.width(6.dp))
                 Text("مالی تک", color = Color.White,
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("💰", fontSize = 18.sp)
             }
             Spacer(Modifier.weight(1f))
             Text(timeStr, color = Color.White, fontSize = 13.sp,
@@ -673,11 +675,14 @@ fun ReportsScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // ✅ وسط‌چین
         item {
             Text("📊 گزارش‌ها",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold)
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth())
         }
 
         item {
@@ -915,11 +920,14 @@ fun MonthlyScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        // ✅ وسط‌چین
         item {
             Text("📅 تعهدات ماهیانه",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold)
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth())
         }
         item {
             Row(
@@ -1671,25 +1679,21 @@ fun SettingsScreen(
                     title = { Text("📋 جزئیات به‌روزرسانی") },
                     text = {
                         Column {
-                            Text("نسخه ۳.۲", fontWeight = FontWeight.Bold,
+                            Text("نسخه ۳.۳", fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(10.dp))
-                            Text("• تغییر نام به مالی تک",
+                            Text("• وسط‌چین شدن عنوان‌ها",
                                 style = MaterialTheme.typography.bodyMedium)
-                            Text("• اصلاح راست‌چینی دیالوگ‌ها",
+                            Text("• آیکون دو طرف نام برنامه",
                                 style = MaterialTheme.typography.bodyMedium)
                             Spacer(Modifier.height(10.dp))
-                            Text("نسخه ۳.۱",
+                            Text("نسخه ۳.۲",
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(6.dp))
-                            Text("• جستجوی متنی در تراکنش‌ها",
+                            Text("• تغییر نام به مالی تک",
                                 style = MaterialTheme.typography.bodyMedium)
-                            Text("• فیلتر بر اساس دسته‌بندی",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• آمار کامل (تعداد، میانگین، بیشترین، کمترین)",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• نمودار خطی Vico برای روند هزینه",
+                            Text("• اصلاح راست‌چینی دیالوگ‌ها",
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     },
@@ -1709,7 +1713,7 @@ fun SettingsScreen(
                     title = { Text("ℹ️ درباره مالی تک") },
                     text = {
                         Column {
-                            Text("نسخه ۳.۲ - مدیریت مالی شخصی",
+                            Text("نسخه ۳.۳ - مدیریت مالی شخصی",
                                 style = MaterialTheme.typography.bodyLarge)
                             Spacer(Modifier.height(12.dp))
                             Text("سازنده:",
