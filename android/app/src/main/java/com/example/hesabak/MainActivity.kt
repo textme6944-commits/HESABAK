@@ -34,9 +34,15 @@ import androidx.core.content.ContextCompat
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.patrykandpatrick.vico.compose.chart.Chart
-import com.patrykandpatrick.vico.compose.chart.line.lineChart
-import com.patrykandpatrick.vico.core.entry.entryModelOf
+// === واردات جدید Vico 2.0.0 ===
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottomAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStartAxis
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
+// === پایان واردات Vico ===
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -858,17 +864,29 @@ fun StatBox(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
+// === تابع نمودار خطی Vico به‌روزرسانی‌شده برای نسخه 2.0.0 ===
 @Composable
 fun VicoLineChart(data: List<Float>, modifier: Modifier = Modifier) {
     if (data.isEmpty()) return
-    val numbers: Array<Number> = data.map { it as Number }.toTypedArray()
-    val entries = remember(numbers) { entryModelOf(*numbers) }
-    Chart(
-        chart = lineChart(),
-        model = entries,
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(data) {
+        modelProducer.runTransaction {
+            lineSeries {
+                series(*data.toTypedArray())
+            }
+        }
+    }
+    CartesianChartHost(
+        chart = rememberCartesianChart(
+            rememberLineCartesianLayer(),
+            startAxis = rememberStartAxis(),
+            bottomAxis = rememberBottomAxis(),
+        ),
+        modelProducer = modelProducer,
         modifier = modifier
     )
 }
+// === پایان تابع Vico ===
 
 @Composable
 fun MonthlyScreen(
