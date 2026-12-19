@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
