@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -675,7 +675,6 @@ fun ReportsScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ✅ وسط‌چین
         item {
             Text("📊 گزارش‌ها",
                 style = MaterialTheme.typography.headlineMedium,
@@ -920,7 +919,6 @@ fun MonthlyScreen(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ✅ وسط‌چین
         item {
             Text("📅 تعهدات ماهیانه",
                 style = MaterialTheme.typography.headlineMedium,
