@@ -1,0 +1,54 @@
+name: Generate Icon
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pillow
+        run: python3 -m pip install --break-system-packages pillow
+
+      - name: Generate Icon
+        run: |
+          python3 - << 'EOF'
+          from PIL import Image, ImageDraw
+          size = 512
+          img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+          draw = ImageDraw.Draw(img)
+
+          # پس‌زمینه آبی کبالتی با گوشه‌های گرد
+          draw.rounded_rectangle([(0, 0), (size, size)], radius=80, fill="#0047AB")
+
+          # سکه سفید
+          cx, cy, r = 256, 155, 90
+          draw.ellipse([(cx-r, cy-r), (cx+r, cy+r)], fill="#FFFFFF")
+          draw.ellipse([(cx-r+18, cy-r+18), (cx+r-18, cy+r-18)], fill="#0047AB")
+
+          # علامت T داخل سکه
+          draw.rectangle([(cx-45, cy-40), (cx+45, cy-18)], fill="#FFFFFF")
+          draw.rectangle([(cx-10, cy-18), (cx+10, cy+50)], fill="#FFFFFF")
+
+          # میله‌های نمودار سبز
+          bars = [
+              (90, 370, 140, 440),
+              (160, 340, 210, 440),
+              (230, 360, 280, 440),
+              (300, 320, 350, 440),
+              (370, 290, 420, 440),
+          ]
+          for x1, y1, x2, y2 in bars:
+              draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=10, fill="#43A047")
+
+          img.save("malitak-icon-512.png")
+          EOF
+
+      - name: Upload Icon
+        uses: actions/upload-artifact@v4
+        with:
+          name: malitak-icon
+          path: malitak-icon-512.png
