@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -138,20 +138,25 @@ fun InsuranceTool(
     }
 
     if (toDelete != null) {
-        AlertDialog(
-            onDismissRequest = { toDelete = null },
-            title = { Text("حذف بیمه‌نامه") },
-            text = { Text("آیا از حذف «${toDelete!!.title}» اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onInsurancesChange(insurances - toDelete!!)
-                    toDelete = null
-                }) { Text("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = { toDelete = null }) { Text("خیر") }
-            }
-        )
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+        ) {
+            AlertDialog(
+                onDismissRequest = { toDelete = null },
+                title = { Text("حذف بیمه‌نامه") },
+                text = { Text("آیا از حذف «${toDelete!!.title}» اطمینان دارید؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onInsurancesChange(insurances - toDelete!!)
+                        toDelete = null
+                    }) { Text("بله") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { toDelete = null }) { Text("خیر") }
+                }
+            )
+        }
     }
 
     if (reminderTarget != null) {
@@ -209,95 +214,100 @@ fun AddInsuranceDialog(
         "بیمه آتش‌سوزی", "بیمه مسافرتی", "سایر"
     )
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing != null) "ویرایش بیمه‌نامه" else "افزودن بیمه‌نامه") },
-        text = {
-            Column {
-                Text("نوع بیمه:", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    insuranceTypes.take(3).forEach { t ->
-                        FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(t, fontSize = 10.sp) }
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    insuranceTypes.drop(3).forEach { t ->
-                        FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(t, fontSize = 10.sp) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = title, onValueChange = { title = it },
-                    label = { Text("عنوان") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-
-                OutlinedTextField(
-                    value = company, onValueChange = { company = it },
-                    label = { Text("شرکت بیمه") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
-                    label = { Text("مبلغ (${currencyLabel(currency)})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-
-                OutlinedTextField(
-                    value = DateConverter.format(startDate, calendarType),
-                    onValueChange = {}, readOnly = true,
-                    label = { Text("تاریخ شروع") },
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(onClick = { pickStart = true }) { Text("📅", fontSize = 16.sp) }
-                    }
-                )
-                Spacer(Modifier.height(6.dp))
-
-                OutlinedTextField(
-                    value = DateConverter.format(endDate, calendarType),
-                    onValueChange = {}, readOnly = true,
-                    label = { Text("تاریخ پایان") },
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(onClick = { pickEnd = true }) { Text("📅", fontSize = 16.sp) }
-                    }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val displayAmt = amount.toLongOrNull() ?: 0
-                    if (title.isNotBlank() && company.isNotBlank() && displayAmt > 0) {
-                        val tomanAmt = toToman(displayAmt, currency)
-                        if (tomanAmt > 0) {
-                            onConfirm(title, type, company, tomanAmt, startDate, endDate)
+    CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+                androidx.compose.ui.unit.LayoutDirection.Rtl
+    ) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(if (existing != null) "ویرایش بیمه‌نامه" else "افزودن بیمه‌نامه") },
+            text = {
+                Column {
+                    Text("نوع بیمه:", fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        insuranceTypes.take(3).forEach { t ->
+                            FilterChip(
+                                selected = type == t,
+                                onClick = { type = t },
+                                label = { Text(t, fontSize = 10.sp) }
+                            )
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        insuranceTypes.drop(3).forEach { t ->
+                            FilterChip(
+                                selected = type == t,
+                                onClick = { type = t },
+                                label = { Text(t, fontSize = 10.sp) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = title, onValueChange = { title = it },
+                        label = { Text("عنوان") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = company, onValueChange = { company = it },
+                        label = { Text("شرکت بیمه") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                        label = { Text("مبلغ (${currencyLabel(currency)})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = DateConverter.format(startDate, calendarType),
+                        onValueChange = {}, readOnly = true,
+                        label = { Text("تاریخ شروع") },
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(onClick = { pickStart = true }) { Text("📅", fontSize = 16.sp) }
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    OutlinedTextField(
+                        value = DateConverter.format(endDate, calendarType),
+                        onValueChange = {}, readOnly = true,
+                        label = { Text("تاریخ پایان") },
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(onClick = { pickEnd = true }) { Text("📅", fontSize = 16.sp) }
+                        }
+                    )
                 }
-            ) { Text("ذخیره") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val displayAmt = amount.toLongOrNull() ?: 0
+                        if (title.isNotBlank() && company.isNotBlank() && displayAmt > 0) {
+                            val tomanAmt = toToman(displayAmt, currency)
+                            if (tomanAmt > 0) {
+                                onConfirm(title, type, company, tomanAmt, startDate, endDate)
+                            }
+                        }
+                    }
+                ) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("لغو") }
+            }
+        )
+    }
 
     if (pickStart) {
         AlertDialog(
