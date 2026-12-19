@@ -30,10 +30,10 @@ jobs:
 
       - name: Rename APK
         run: |
-          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/KHARJDAN.apk
+          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/MALITAK.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KHARJDAN
-          path: android/app/build/outputs/apk/debug/KHARJDAN.apk
+          name: MALITAK
+          path: android/app/build/outputs/apk/debug/MALITAK.apk
