@@ -334,20 +334,25 @@ fun ChecksTool(
     }
 
     if (checkToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { checkToDelete = null },
-            title = { Text("حذف چک") },
-            text = { Text("آیا از حذف «${checkToDelete!!.title}» اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    onChecksChange(checks - checkToDelete!!)
-                    checkToDelete = null
-                }) { Text("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = { checkToDelete = null }) { Text("خیر") }
-            }
-        )
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+        ) {
+            AlertDialog(
+                onDismissRequest = { checkToDelete = null },
+                title = { Text("حذف چک") },
+                text = { Text("آیا از حذف «${checkToDelete!!.title}» اطمینان دارید؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onChecksChange(checks - checkToDelete!!)
+                        checkToDelete = null
+                    }) { Text("بله") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { checkToDelete = null }) { Text("خیر") }
+                }
+            )
+        }
     }
 
     if (reminderCheck != null) {
@@ -364,7 +369,7 @@ fun ChecksTool(
                     val request = OneTimeWorkRequestBuilder<ReminderWorker>()
                         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(
-                            "title" to "خرج‌دان - چک ${c.title}",
+                            "title" to "مالی تک - چک ${c.title}",
                             "content" to "یادآور چک: ${c.title}"
                         ))
                         .build()
@@ -457,67 +462,77 @@ fun AddCheckDialog(
     var date by remember { mutableStateOf(existing?.date ?: LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(when {
-                existing != null -> "ویرایش چک"
-                isIssued -> "افزودن چک صادر شده"
-                else -> "افزودن چک دریافت شده"
-            })
-        },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = title, onValueChange = { title = it },
-                    label = { Text("عنوان") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
-                    label = { Text("مبلغ (${currencyLabel(currency)})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = DateConverter.format(date, calendarType),
-                    onValueChange = {}, readOnly = true,
-                    label = { Text("تاریخ") },
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
-                            Text("📅", fontSize = 18.sp)
-                        }
-                    }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val displayAmt = amount.toLongOrNull() ?: 0
-                if (title.isNotBlank() && displayAmt > 0) {
-                    val tomanAmt = toToman(displayAmt, currency)
-                    if (tomanAmt > 0) onConfirm(title, tomanAmt, date)
-                }
-            }) { Text("ذخیره") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
-
-    if (showDatePicker) {
+    CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+                androidx.compose.ui.unit.LayoutDirection.Rtl
+    ) {
         AlertDialog(
-            onDismissRequest = { showDatePicker = false },
-            title = { Text("انتخاب تاریخ") },
-            text = { DateStepper(calendarType, date) { date = it } },
+            onDismissRequest = onDismiss,
+            title = {
+                Text(when {
+                    existing != null -> "ویرایش چک"
+                    isIssued -> "افزودن چک صادر شده"
+                    else -> "افزودن چک دریافت شده"
+                })
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = title, onValueChange = { title = it },
+                        label = { Text("عنوان") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                        label = { Text("مبلغ (${currencyLabel(currency)})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = DateConverter.format(date, calendarType),
+                        onValueChange = {}, readOnly = true,
+                        label = { Text("تاریخ") },
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(onClick = { showDatePicker = true }) {
+                                Text("📅", fontSize = 18.sp)
+                            }
+                        }
+                    )
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("تایید") }
+                TextButton(onClick = {
+                    val displayAmt = amount.toLongOrNull() ?: 0
+                    if (title.isNotBlank() && displayAmt > 0) {
+                        val tomanAmt = toToman(displayAmt, currency)
+                        if (tomanAmt > 0) onConfirm(title, tomanAmt, date)
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("لغو") }
             }
         )
+    }
+
+    if (showDatePicker) {
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+        ) {
+            AlertDialog(
+                onDismissRequest = { showDatePicker = false },
+                title = { Text("انتخاب تاریخ") },
+                text = { DateStepper(calendarType, date) { date = it } },
+                confirmButton = {
+                    TextButton(onClick = { showDatePicker = false }) { Text("تایید") }
+                }
+            )
+        }
     }
 }
 
@@ -662,19 +677,24 @@ fun NoteEditorScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("حذف یادداشت") },
-            text = { Text("آیا از حذف این یادداشت اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false; onDelete()
-                }) { Text("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") }
-            }
-        )
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                    androidx.compose.ui.unit.LayoutDirection.Rtl
+        ) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirm = false },
+                title = { Text("حذف یادداشت") },
+                text = { Text("آیا از حذف این یادداشت اطمینان دارید؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showDeleteConfirm = false; onDelete()
+                    }) { Text("بله") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteConfirm = false }) { Text("خیر") }
+                }
+            )
+        }
     }
 }
 
