@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import java.time.LocalDate
 
@@ -150,7 +150,6 @@ object DateConverter {
         return Triple(gy, gm, gd)
     }
 
-    // الگوریتم صحیح تقویم هجری قمری (جدولی / کویتی)
     fun gregorianToHijri(gy: Int, gm: Int, gd: Int): Triple<Int, Int, Int> {
         var y = gy
         var m = gm
@@ -158,19 +157,11 @@ object DateConverter {
         val a = y / 100
         val b = 2 - a + a / 4
         val jd = (365.25 * (y + 4716)).toInt() + (30.6001 * (m + 1)).toInt() + gd + b - 1524
-
-        // مبدأ تقویم هجری: ۱ محرم ۱ هجری = JD 1948440
         val daysSinceEpoch = jd - 1948440L
-
-        // سال هجری بر اساس چرخه ۳۰ ساله (۱۱ سال کبیسه)
         val year = ((30L * daysSinceEpoch + 10646L) / 10631L).toInt()
-
-        // اولین روز سال هجری (JD)
         val firstDayOfYear = 1948440L + 354L * (year - 1) + (3L + 11L * year) / 30L
-
         var daysIntoYear = (jd - firstDayOfYear).toInt()
         if (daysIntoYear < 0) daysIntoYear = 0
-
         val leap = isHijriLeap(year)
         var month = 1
         while (month <= 12) {
@@ -199,8 +190,6 @@ object DateConverter {
             }
         }
         val jd = (firstDayOfYear + daysIntoYear).toInt()
-
-        // تبدیل JD به میلادی
         var l = jd + 68569
         val n = (4 * l) / 146097
         l = l - (146097 * n + 3) / 4
