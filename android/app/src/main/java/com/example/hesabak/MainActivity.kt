@@ -60,6 +60,14 @@ val BlueSoft = Color(0xFFE3F2FD)
 val LightBlueExpanded = Color(0xFFBBDEFB)
 val OrangeBright = Color(0xFFF57C00)
 
+fun toPersianDigits(input: String): String {
+    val map = mapOf(
+        '0' to '۰', '1' to '۱', '2' to '۲', '3' to '۳', '4' to '۴',
+        '5' to '۵', '6' to '۶', '7' to '۷', '8' to '۸', '9' to '۹'
+    )
+    return input.map { map[it] ?: it }.joinToString("")
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -392,20 +400,22 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     }
 
     if (txToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { txToDelete = null },
-            title = { Text("حذف تراکنش") },
-            text = { Text("آیا از حذف «${txToDelete!!.title}» اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    transactions.remove(txToDelete)
-                    persist(); txToDelete = null
-                }) { Text("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = { txToDelete = null }) { Text("خیر") }
-            }
-        )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            AlertDialog(
+                onDismissRequest = { txToDelete = null },
+                title = { Text("حذف تراکنش") },
+                text = { Text("آیا از حذف «${txToDelete!!.title}» اطمینان دارید؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        transactions.remove(txToDelete)
+                        persist(); txToDelete = null
+                    }) { Text("بله") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { txToDelete = null }) { Text("خیر") }
+                }
+            )
+        }
     }
 
     if (reminderTx != null) {
@@ -1081,24 +1091,26 @@ fun ReminderDateDialog(
     onConfirm: (LocalDate) -> Unit
 ) {
     var date by remember { mutableStateOf(initialDate) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("تاریخ یادآور") },
-        text = {
-            Column {
-                Text("تاریخ یادآوری را انتخاب کنید (ساعت ۹ صبح)",
-                    style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(12.dp))
-                DateStepper(calendarType, date) { date = it }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("تاریخ یادآور") },
+            text = {
+                Column {
+                    Text("تاریخ یادآوری را انتخاب کنید (ساعت ۹ صبح)",
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(12.dp))
+                    DateStepper(calendarType, date) { date = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onConfirm(date) }) { Text("تایید") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("لغو") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(date) }) { Text("تایید") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -1112,76 +1124,78 @@ fun NotificationSettingsDialog(
     var intervalUnit by remember { mutableStateOf(initial.intervalUnit) }
     var totalShows by remember { mutableStateOf(initial.totalShows.toString()) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("🔔 تنظیمات اعلان‌ها") },
-        text = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("فعال‌سازی اعلان‌ها", modifier = Modifier.weight(1f),
-                        fontWeight = FontWeight.Medium)
-                    Switch(checked = enabled, onCheckedChange = { enabled = it })
-                }
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-                Text("فاصله زمانی تکرار:", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("🔔 تنظیمات اعلان‌ها") },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("فعال‌سازی اعلان‌ها", modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Medium)
+                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(12.dp))
+                    Text("فاصله زمانی تکرار:", fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = intervalValue,
+                            onValueChange = { intervalValue = it.filter { c -> c.isDigit() } },
+                            modifier = Modifier.weight(1f),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number),
+                            label = { Text("عدد") }
+                        )
+                        FilterChip(
+                            selected = intervalUnit == "MINUTE",
+                            onClick = { intervalUnit = "MINUTE" },
+                            label = { Text("دقیقه") }
+                        )
+                        FilterChip(
+                            selected = intervalUnit == "HOUR",
+                            onClick = { intervalUnit = "HOUR" },
+                            label = { Text("ساعت") }
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("تعداد نمایش:", fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
-                        value = intervalValue,
-                        onValueChange = { intervalValue = it.filter { c -> c.isDigit() } },
-                        modifier = Modifier.weight(1f),
+                        value = totalShows,
+                        onValueChange = { totalShows = it.filter { c -> c.isDigit() } },
+                        modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number),
-                        label = { Text("عدد") }
+                        label = { Text("چند بار نمایش داده شود؟") }
                     )
-                    FilterChip(
-                        selected = intervalUnit == "MINUTE",
-                        onClick = { intervalUnit = "MINUTE" },
-                        label = { Text("دقیقه") }
-                    )
-                    FilterChip(
-                        selected = intervalUnit == "HOUR",
-                        onClick = { intervalUnit = "HOUR" },
-                        label = { Text("ساعت") }
-                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text("۱ = فقط یک بار، ۳ = سه بار با فاصله زمانی بالا",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                 }
-                Spacer(Modifier.height(16.dp))
-                Text("تعداد نمایش:", fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = totalShows,
-                    onValueChange = { totalShows = it.filter { c -> c.isDigit() } },
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number),
-                    label = { Text("چند بار نمایش داده شود؟") }
-                )
-                Spacer(Modifier.height(6.dp))
-                Text("۱ = فقط یک بار، ۳ = سه بار با فاصله زمانی بالا",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val value = (intervalValue.toIntOrNull() ?: 1).coerceAtLeast(1)
+                    val shows = (totalShows.toIntOrNull() ?: 1).coerceAtLeast(1)
+                    onSave(NotificationSettings(
+                        enabled = enabled,
+                        intervalValue = value,
+                        intervalUnit = intervalUnit,
+                        totalShows = shows
+                    ))
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("لغو") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val value = (intervalValue.toIntOrNull() ?: 1).coerceAtLeast(1)
-                val shows = (totalShows.toIntOrNull() ?: 1).coerceAtLeast(1)
-                onSave(NotificationSettings(
-                    enabled = enabled,
-                    intervalValue = value,
-                    intervalUnit = intervalUnit,
-                    totalShows = shows
-                ))
-            }) { Text("ذخیره") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -1190,43 +1204,45 @@ fun CalendarTypeDialog(
     onSelect: (CalendarType) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("📅 نوع تقویم") },
-        text = {
-            Column {
-                Text("تاریخ‌ها به این تقویم نمایش داده می‌شوند",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Spacer(Modifier.height(12.dp))
-                CalendarType.values().forEach { cal ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clickable { onSelect(cal) }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = current == cal,
-                            onClick = { onSelect(cal) }
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            when (cal) {
-                                CalendarType.GREGORIAN -> "میلادی"
-                                CalendarType.JALALI -> "شمسی"
-                                CalendarType.HIJRI -> "قمری"
-                            },
-                            fontWeight = if (current == cal) FontWeight.Bold
-                            else FontWeight.Normal
-                        )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("📅 نوع تقویم") },
+            text = {
+                Column {
+                    Text("تاریخ‌ها به این تقویم نمایش داده می‌شوند",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Spacer(Modifier.height(12.dp))
+                    CalendarType.values().forEach { cal ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onSelect(cal) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = current == cal,
+                                onClick = { onSelect(cal) }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                when (cal) {
+                                    CalendarType.GREGORIAN -> "میلادی"
+                                    CalendarType.JALALI -> "شمسی"
+                                    CalendarType.HIJRI -> "قمری"
+                                },
+                                fontWeight = if (current == cal) FontWeight.Bold
+                                else FontWeight.Normal
+                            )
+                        }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text("بستن") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("بستن") }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -1235,42 +1251,44 @@ fun CurrencyDialog(
     onSelect: (Currency) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("💵 واحد پول") },
-        text = {
-            Column {
-                Text("ثبت و نمایش مبالغ با این واحد انجام می‌شود",
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Spacer(Modifier.height(12.dp))
-                Currency.values().forEach { c ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clickable { onSelect(c) }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = current == c,
-                            onClick = { onSelect(c) }
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            when (c) {
-                                Currency.TOMAN -> "تومان"
-                                Currency.RIAL -> "ریال"
-                            },
-                            fontWeight = if (current == c) FontWeight.Bold
-                            else FontWeight.Normal
-                        )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("💵 واحد پول") },
+            text = {
+                Column {
+                    Text("ثبت و نمایش مبالغ با این واحد انجام می‌شود",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    Spacer(Modifier.height(12.dp))
+                    Currency.values().forEach { c ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onSelect(c) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = current == c,
+                                onClick = { onSelect(c) }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                when (c) {
+                                    Currency.TOMAN -> "تومان"
+                                    Currency.RIAL -> "ریال"
+                                },
+                                fontWeight = if (current == c) FontWeight.Bold
+                                else FontWeight.Normal
+                            )
+                        }
                     }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text("بستن") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("بستن") }
-        }
-    )
+        )
+    }
 }
 
 @Composable
@@ -1463,8 +1481,8 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (notificationSettings.enabled)
-                                    "${notificationSettings.totalShows} بار، هر " +
-                                            "${notificationSettings.intervalValue} " +
+                                    "${toPersianDigits(notificationSettings.totalShows.toString())} بار، هر " +
+                                            "${toPersianDigits(notificationSettings.intervalValue.toString())} " +
                                             (if (notificationSettings.intervalUnit == "MINUTE")
                                                 "دقیقه" else "ساعت")
                                 else "غیرفعال",
@@ -1647,149 +1665,164 @@ fun SettingsScreen(
         }
 
         if (showUpdateDetailsDialog) {
-            AlertDialog(
-                onDismissRequest = { showUpdateDetailsDialog = false },
-                title = { Text("📋 جزئیات به‌روزرسانی") },
-                text = {
-                    Column {
-                        Text("نسخه 3.1", fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(10.dp))
-                        Text("• جستجوی متنی در تراکنش‌ها",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• فیلتر بر اساس دسته‌بندی",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• آمار کامل (تعداد، میانگین، بیشترین، کمترین)",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• نمودار خطی Vico برای روند هزینه",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(10.dp))
-                        Text("نسخه 3.0",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(6.dp))
-                        Text("• قفل برنامه با رمز ۴ رقمی",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• حساب کاربری با ورود/خروج",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• بیمه‌نامه‌ها با یادآور",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• آمار دلار و طلا (آنلاین)",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• تقویم شمسی با مناسبت‌ها",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text("• تغییر نام به خرج‌دان",
-                            style = MaterialTheme.typography.bodyMedium)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AlertDialog(
+                    onDismissRequest = { showUpdateDetailsDialog = false },
+                    title = { Text("📋 جزئیات به‌روزرسانی") },
+                    text = {
+                        Column {
+                            Text("نسخه ۳.۱", fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(10.dp))
+                            Text("• جستجوی متنی در تراکنش‌ها",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• فیلتر بر اساس دسته‌بندی",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• آمار کامل (تعداد، میانگین، بیشترین، کمترین)",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• نمودار خطی Vico برای روند هزینه",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(10.dp))
+                            Text("نسخه ۳.۰",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(6.dp))
+                            Text("• قفل برنامه با رمز ۴ رقمی",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• حساب کاربری با ورود/خروج",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• بیمه‌نامه‌ها با یادآور",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• آمار دلار و طلا (آنلاین)",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• تقویم شمسی با مناسبت‌ها",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• تغییر نام به خرج‌دان",
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showUpdateDetailsDialog = false }) {
+                            Text("بستن")
+                        }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showUpdateDetailsDialog = false }) {
-                        Text("بستن")
-                    }
-                }
-            )
+                )
+            }
         }
 
         if (showAboutDialog) {
-            AlertDialog(
-                onDismissRequest = { showAboutDialog = false },
-                title = { Text("ℹ️ درباره خرج‌دان") },
-                text = {
-                    Column {
-                        Text("نسخه 3.1 - مدیریت مالی شخصی",
-                            style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(12.dp))
-                        Text("سازنده:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray)
-                        Text("t.me/majidm2m2m",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.bodyLarge)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AlertDialog(
+                    onDismissRequest = { showAboutDialog = false },
+                    title = { Text("ℹ️ درباره خرج‌دان") },
+                    text = {
+                        Column {
+                            Text("نسخه ۳.۱ - مدیریت مالی شخصی",
+                                style = MaterialTheme.typography.bodyLarge)
+                            Spacer(Modifier.height(12.dp))
+                            Text("سازنده:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.Gray)
+                            Spacer(Modifier.height(4.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text("t.me/majidm2m2m",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showAboutDialog = false }) {
+                            Text("بستن")
+                        }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showAboutDialog = false }) {
-                        Text("بستن")
-                    }
-                }
-            )
+                )
+            }
         }
 
         if (showContactDialog) {
-            AlertDialog(
-                onDismissRequest = { showContactDialog = false },
-                title = { Text("📞 ارتباط با سازنده") },
-                text = {
-                    Column {
-                        Text("شماره تماس:",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(6.dp))
-                        Text("09146444450",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text("برای پیشنهاد، انتقاد یا رفع اشکال با ما در تماس باشید.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AlertDialog(
+                    onDismissRequest = { showContactDialog = false },
+                    title = { Text("📞 ارتباط با سازنده") },
+                    text = {
+                        Column {
+                            Text("شماره تماس:",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(6.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text("09146444450",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text("برای پیشنهاد، انتقاد یا رفع اشکال با ما در تماس باشید.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.Gray)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showContactDialog = false }) {
+                            Text("بستن")
+                        }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showContactDialog = false }) {
-                        Text("بستن")
-                    }
-                }
-            )
+                )
+            }
         }
 
         if (showSupportDialog) {
-            AlertDialog(
-                onDismissRequest = { showSupportDialog = false },
-                title = { Text("💝 حمایت مالی") },
-                text = {
-                    Column {
-                        Text(
-                            "با حمایت مالی خود ما را در پیشبرد اهداف برنامه و " +
-                                    "برنامه‌های کاربردی دیگر جهت رفاه حال تمام " +
-                                    "کاربران عزیز یاری کنید.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text("با تشکر",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(12.dp))
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                AlertDialog(
+                    onDismissRequest = { showSupportDialog = false },
+                    title = { Text("💝 حمایت مالی") },
+                    text = {
+                        Column {
+                            Text(
+                                "با حمایت مالی خود ما را در پیشبرد اهداف برنامه و " +
+                                        "برنامه‌های کاربردی دیگر جهت رفاه حال تمام " +
+                                        "کاربران عزیز یاری کنید.",
+                                style = MaterialTheme.typography.bodyMedium
                             )
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text("شماره کارت:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Spacer(Modifier.height(4.dp))
-                                Text("6037998142256808",
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Spacer(Modifier.height(6.dp))
-                                Text("بنام مجید مهدی پور",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Spacer(Modifier.height(12.dp))
+                            Text("با تشکر",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(12.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text("شماره کارت:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Spacer(Modifier.height(4.dp))
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text("6037998142256808",
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("بنام مجید مهدی پور",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
                             }
                         }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showSupportDialog = false }) {
+                            Text("بستن")
+                        }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showSupportDialog = false }) {
-                        Text("بستن")
-                    }
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -1816,80 +1849,84 @@ fun AddTransactionDialog(
     var date by remember { mutableStateOf(existing?.date ?: LocalDate.now()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(when {
-                existing != null -> "ویرایش تراکنش"
-                isIncome -> "افزودن درآمد"
-                else -> "افزودن هزینه"
-            })
-        },
-        text = {
-            Column {
-                Text("نوع", fontWeight = FontWeight.Medium,
-                    style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    categoryList(isIncome).forEach { cat ->
-                        FilterChip(
-                            selected = category == cat,
-                            onClick = { category = cat },
-                            label = { Text(cat, fontSize = 12.sp) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = title, onValueChange = { title = it },
-                    label = { Text("عنوان") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { c -> c.isDigit() } },
-                    label = { Text("مبلغ (${currencyLabel(currency)})") },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = DateConverter.format(date, calendarType),
-                    onValueChange = {}, readOnly = true,
-                    label = { Text("تاریخ") },
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
-                            Text("📅", fontSize = 18.sp)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(when {
+                    existing != null -> "ویرایش تراکنش"
+                    isIncome -> "افزودن درآمد"
+                    else -> "افزودن هزینه"
+                })
+            },
+            text = {
+                Column {
+                    Text("نوع", fontWeight = FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        categoryList(isIncome).forEach { cat ->
+                            FilterChip(
+                                selected = category == cat,
+                                onClick = { category = cat },
+                                label = { Text(cat, fontSize = 12.sp) }
+                            )
                         }
                     }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val displayAmt = amount.toLongOrNull() ?: 0
-                if (title.isNotBlank() && displayAmt > 0) {
-                    val tomanAmt = toToman(displayAmt, currency)
-                    if (tomanAmt > 0) onConfirm(title, tomanAmt, date, category)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = title, onValueChange = { title = it },
+                        label = { Text("عنوان") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = amount,
+                        onValueChange = { amount = it.filter { c -> c.isDigit() } },
+                        label = { Text("مبلغ (${currencyLabel(currency)})") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = DateConverter.format(date, calendarType),
+                        onValueChange = {}, readOnly = true,
+                        label = { Text("تاریخ") },
+                        modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = {
+                            IconButton(onClick = { showDatePicker = true }) {
+                                Text("📅", fontSize = 18.sp)
+                            }
+                        }
+                    )
                 }
-            }) { Text("ذخیره") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو") }
-        }
-    )
-
-    if (showDatePicker) {
-        AlertDialog(
-            onDismissRequest = { showDatePicker = false },
-            title = { Text("انتخاب تاریخ") },
-            text = { DateStepper(calendarType, date) { date = it } },
+            },
             confirmButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("تایید") }
+                TextButton(onClick = {
+                    val displayAmt = amount.toLongOrNull() ?: 0
+                    if (title.isNotBlank() && displayAmt > 0) {
+                        val tomanAmt = toToman(displayAmt, currency)
+                        if (tomanAmt > 0) onConfirm(title, tomanAmt, date, category)
+                    }
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) { Text("لغو") }
             }
         )
+    }
+
+    if (showDatePicker) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            AlertDialog(
+                onDismissRequest = { showDatePicker = false },
+                title = { Text("انتخاب تاریخ") },
+                text = { DateStepper(calendarType, date) { date = it } },
+                confirmButton = {
+                    TextButton(onClick = { showDatePicker = false }) { Text("تایید") }
+                }
+            )
+        }
     }
 }
