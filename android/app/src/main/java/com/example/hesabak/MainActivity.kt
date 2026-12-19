@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,9 @@ import androidx.core.content.ContextCompat
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.patrykandpatrick.vico.compose.chart.Chart
+import com.patrykandpatrick.vico.compose.chart.line.lineChart
+import com.patrykandpatrick.vico.core.entry.entryModelOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -597,6 +601,9 @@ fun ReportsScreen(
     currency: Currency,
     onRangeChange: (DateRange) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var categoryFilter by remember { mutableStateOf<String?>(null) }
+
     val today = LocalDate.now()
     val startDate = when (searchRange) {
         DateRange.DAY -> today
@@ -604,12 +611,51 @@ fun ReportsScreen(
         DateRange.MONTH -> today.minusDays(30)
         DateRange.YEAR -> today.minusDays(365)
     }
-    val filtered = transactions.filter {
-        !it.date.isBefore(startDate) && !it.date.isAfter(today)
+
+    val filtered = transactions.filter { tx ->
+        val inDate = !tx.date.isBefore(startDate) && !tx.date.isAfter(today)
+        val inSearch = searchQuery.isBlank() ||
+                tx.title.contains(searchQuery, ignoreCase = true) ||
+                tx.category.contains(searchQuery, ignoreCase = true)
+        val inCategory = categoryFilter == null || tx.category == categoryFilter
+        inDate && inSearch && inCategory
     }
+
     val income = filtered.filter { it.isIncome }.sumOf { it.amount }
     val expense = filtered.filter { !it.isIncome }.sumOf { it.amount }
     val maxVal = maxOf(income, expense, 1L)
+
+    val count = filtered.size
+    val avgAmount = if (count > 0) filtered.sumOf { it.amount } / count else 0L
+    val maxAmount = filtered.maxOfOrNull { it.amount } ?: 0L
+    val minAmount = filtered.minOfOrNull { it.amount } ?: 0L
+
+    val availableCategories = transactions
+        .map { it.category }
+        .filter { it.isNotBlank() }
+        .distinct()
+
+    val trendData: List<Float> = when (searchRange) {
+        DateRange.DAY -> listOf(expense.toFloat())
+        DateRange.WEEK -> (0..6).map { i ->
+            val d = today.minusDays((6 - i).toLong())
+            filtered.filter { it.date == d && !it.isIncome }
+                .sumOf { it.amount }.toFloat()
+        }
+        DateRange.MONTH -> (0..29).map { i ->
+            val d = today.minusDays((29 - i).toLong())
+            filtered.filter { it.date == d && !it.isIncome }
+                .sumOf { it.amount }.toFloat()
+        }
+        DateRange.YEAR -> (0..11).map { i ->
+            val mDate = today.minusMonths((11 - i).toLong())
+            filtered.filter {
+                !it.isIncome &&
+                        it.date.monthValue == mDate.monthValue &&
+                        it.date.year == mDate.year
+            }.sumOf { it.amount }.toFloat()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -621,6 +667,45 @@ fun ReportsScreen(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold)
         }
+
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("🔍 جستجو در عنوان و دسته‌بندی") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Text("✖", fontSize = 16.sp)
+                        }
+                    }
+                }
+            )
+        }
+
+        if (availableCategories.isNotEmpty()) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = categoryFilter == null,
+                            onClick = { categoryFilter = null },
+                            label = { Text("همه") }
+                        )
+                    }
+                    items(availableCategories) { cat ->
+                        FilterChip(
+                            selected = categoryFilter == cat,
+                            onClick = { categoryFilter = cat },
+                            label = { Text(cat) }
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateRange.values().forEach { range ->
@@ -639,6 +724,86 @@ fun ReportsScreen(
                 }
             }
         }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("📈 آمار کلی",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        StatBox("تعداد", "$count تراکنش", Modifier.weight(1f))
+                        StatBox("میانگین",
+                            formatMoney(displayAmount(avgAmount, currency)),
+                            Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        StatBox("بیشترین",
+                            formatMoney(displayAmount(maxAmount, currency)),
+                            Modifier.weight(1f))
+                        StatBox("کمترین",
+                            formatMoney(displayAmount(minAmount, currency)),
+                            Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        Text("جمع درآمد: ",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(income, currency)) +
+                                " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold, color = GreenBright)
+                    }
+                    Row {
+                        Text("جمع هزینه: ",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(expense, currency)) +
+                                " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold, color = BlueBright)
+                    }
+                    Row {
+                        Text("موجودی: ",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text(formatMoney(displayAmount(income - expense, currency)) +
+                                " " + currencyLabel(currency),
+                            fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (trendData.isNotEmpty() && trendData.any { it > 0f }) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("📈 روند هزینه‌ها",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold)
+                        Text(
+                            when (searchRange) {
+                                DateRange.DAY -> "امروز"
+                                DateRange.WEEK -> "۷ روز اخیر"
+                                DateRange.MONTH -> "۳۰ روز اخیر"
+                                DateRange.YEAR -> "۱۲ ماه اخیر"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        VicoLineChart(
+                            data = trendData,
+                            modifier = Modifier.fillMaxWidth().height(180.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Card(modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp)) {
@@ -678,34 +843,31 @@ fun ReportsScreen(
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(8.dp))
-                    Row {
-                        Text("جمع درآمد: ",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text(formatMoney(displayAmount(income, currency)) +
-                                " " + currencyLabel(currency),
-                            fontWeight = FontWeight.Bold, color = GreenBright)
-                    }
-                    Row {
-                        Text("جمع هزینه: ",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text(formatMoney(displayAmount(expense, currency)) +
-                                " " + currencyLabel(currency),
-                            fontWeight = FontWeight.Bold, color = BlueBright)
-                    }
-                    Row {
-                        Text("موجودی: ",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text(formatMoney(displayAmount(income - expense, currency)) +
-                                " " + currencyLabel(currency),
-                            fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
     }
+}
+
+@Composable
+fun StatBox(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+        Text(value, style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+fun VicoLineChart(data: List<Float>, modifier: Modifier = Modifier) {
+    if (data.isEmpty()) return
+    val numbers: Array<Number> = data.map { it as Number }.toTypedArray()
+    val entries = remember(numbers) { entryModelOf(*numbers) }
+    Chart(
+        chart = lineChart(),
+        model = entries,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -1134,7 +1296,6 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ردیف بالا: عنوان تنظیمات + چیپ حساب کاربری
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1172,7 +1333,6 @@ fun SettingsScreen(
                 }
             }
 
-            // حالت تاریک
             item {
                 Card(modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)) {
@@ -1187,7 +1347,6 @@ fun SettingsScreen(
                 }
             }
 
-            // قفل برنامه
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1215,7 +1374,6 @@ fun SettingsScreen(
                 }
             }
 
-            // نوع تقویم (کلیک‌شو)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1247,7 +1405,6 @@ fun SettingsScreen(
                 }
             }
 
-            // واحد پول (کلیک‌شو)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1278,7 +1435,6 @@ fun SettingsScreen(
                 }
             }
 
-            // اعلان‌ها
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1311,7 +1467,6 @@ fun SettingsScreen(
                 }
             }
 
-            // جزئیات به‌روزرسانی
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1333,7 +1488,6 @@ fun SettingsScreen(
                 }
             }
 
-            // درباره خرج‌دان
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1355,7 +1509,6 @@ fun SettingsScreen(
                 }
             }
 
-            // ارتباط با سازنده
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1377,7 +1530,6 @@ fun SettingsScreen(
                 }
             }
 
-            // حمایت مالی
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth()
@@ -1399,7 +1551,6 @@ fun SettingsScreen(
                 }
             }
 
-            // خروج از حساب کاربری
             if (userSession.loggedIn) {
                 item {
                     Card(
@@ -1424,7 +1575,6 @@ fun SettingsScreen(
             }
         }
 
-        // دیالوگ‌ها
         if (showPinSetup) {
             PinSetupDialog(
                 hasExistingPin = savedPin != null,
@@ -1492,9 +1642,22 @@ fun SettingsScreen(
                 title = { Text("📋 جزئیات به‌روزرسانی") },
                 text = {
                     Column {
-                        Text("نسخه 3.0", fontWeight = FontWeight.Bold,
+                        Text("نسخه 3.1", fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(10.dp))
+                        Text("• جستجوی متنی در تراکنش‌ها",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text("• فیلتر بر اساس دسته‌بندی",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text("• آمار کامل (تعداد، میانگین، بیشترین، کمترین)",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Text("• نمودار خطی Vico برای روند هزینه",
+                            style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(10.dp))
+                        Text("نسخه 3.0",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(6.dp))
                         Text("• قفل برنامه با رمز ۴ رقمی",
                             style = MaterialTheme.typography.bodyMedium)
                         Text("• حساب کاربری با ورود/خروج",
@@ -1505,14 +1668,8 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium)
                         Text("• تقویم شمسی با مناسبت‌ها",
                             style = MaterialTheme.typography.bodyMedium)
-                        Text("• نمایش تاریخ و ساعت در بالای صفحه",
+                        Text("• تغییر نام به خرج‌دان",
                             style = MaterialTheme.typography.bodyMedium)
-                        Text("• تم تاریک به‌عنوان پیش‌فرض",
-                            style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(10.dp))
-                        Text("تغییر نام: خرج‌دان",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary)
                     }
                 },
                 confirmButton = {
@@ -1529,7 +1686,7 @@ fun SettingsScreen(
                 title = { Text("ℹ️ درباره خرج‌دان") },
                 text = {
                     Column {
-                        Text("نسخه 3.0 - مدیریت مالی شخصی",
+                        Text("نسخه 3.1 - مدیریت مالی شخصی",
                             style = MaterialTheme.typography.bodyLarge)
                         Spacer(Modifier.height(12.dp))
                         Text("سازنده:",
