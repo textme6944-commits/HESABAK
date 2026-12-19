@@ -17,23 +17,31 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Decode Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/malitak-release.jks
+
       - name: Download Gradle 8.9
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q gradle-8.9-bin.zip
           chmod +x gradle-8.9/bin/gradle
 
-      - name: Build Debug APK
+      - name: Build Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
-          ../gradle-8.9/bin/gradle assembleDebug
+          ../gradle-8.9/bin/gradle assembleRelease
 
       - name: Rename APK
         run: |
-          mv android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/MALITAK.apk
+          mv android/app/build/outputs/apk/release/app-release.apk android/app/build/outputs/apk/release/MALITAK-release.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MALITAK
-          path: android/app/build/outputs/apk/debug/MALITAK.apk
+          name: MALITAK-release
+          path: android/app/build/outputs/apk/release/MALITAK-release.apk
