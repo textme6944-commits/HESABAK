@@ -71,7 +71,7 @@ fun toPersianDigits(input: String): String {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { KharjdanApp() }
+        setContent { MalitakApp() }
     }
 }
 
@@ -110,7 +110,7 @@ fun categoryList(isIncome: Boolean): List<String> =
     else listOf("قسط", "وام", "تعهد مالی")
 
 @Composable
-fun KharjdanApp() {
+fun MalitakApp() {
     val appContext = LocalContext.current
     var darkMode by remember { mutableStateOf(true) }
     val store = remember { TransactionStore(appContext) }
@@ -141,7 +141,7 @@ fun KharjdanApp() {
 }
 
 @Composable
-fun KharjdanTopBar() {
+fun MalitakTopBar() {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -172,7 +172,7 @@ fun KharjdanTopBar() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("💰", fontSize = 18.sp)
                 Spacer(Modifier.width(6.dp))
-                Text("خرج‌دان", color = Color.White,
+                Text("مالی تک", color = Color.White,
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
             Spacer(Modifier.weight(1f))
@@ -270,7 +270,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
     }
 
     Scaffold(
-        topBar = { KharjdanTopBar() },
+        topBar = { MalitakTopBar() },
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(selected = selectedTab == 0,
@@ -432,7 +432,7 @@ fun MainScreen(darkMode: Boolean, onToggleDark: (Boolean) -> Unit) {
                     val request = OneTimeWorkRequestBuilder<ReminderWorker>()
                         .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                         .setInputData(workDataOf(
-                            "title" to "خرج‌دان - ${tx.title}",
+                            "title" to "مالی تک - ${tx.title}",
                             "content" to "یادآور: ${tx.title} (${tx.category})"
                         ))
                         .build()
@@ -1528,7 +1528,7 @@ fun SettingsScreen(
                     ) {
                         Text("ℹ️", fontSize = 20.sp)
                         Spacer(Modifier.width(12.dp))
-                        Text("درباره خرج‌دان",
+                        Text("درباره مالی تک",
                             modifier = Modifier.weight(1f),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium)
@@ -1671,9 +1671,18 @@ fun SettingsScreen(
                     title = { Text("📋 جزئیات به‌روزرسانی") },
                     text = {
                         Column {
-                            Text("نسخه ۳.۱", fontWeight = FontWeight.Bold,
+                            Text("نسخه ۳.۲", fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(10.dp))
+                            Text("• تغییر نام به مالی تک",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text("• اصلاح راست‌چینی دیالوگ‌ها",
+                                style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(10.dp))
+                            Text("نسخه ۳.۱",
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(6.dp))
                             Text("• جستجوی متنی در تراکنش‌ها",
                                 style = MaterialTheme.typography.bodyMedium)
                             Text("• فیلتر بر اساس دسته‌بندی",
@@ -1681,23 +1690,6 @@ fun SettingsScreen(
                             Text("• آمار کامل (تعداد، میانگین، بیشترین، کمترین)",
                                 style = MaterialTheme.typography.bodyMedium)
                             Text("• نمودار خطی Vico برای روند هزینه",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(10.dp))
-                            Text("نسخه ۳.۰",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(6.dp))
-                            Text("• قفل برنامه با رمز ۴ رقمی",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• حساب کاربری با ورود/خروج",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• بیمه‌نامه‌ها با یادآور",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• آمار دلار و طلا (آنلاین)",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• تقویم شمسی با مناسبت‌ها",
-                                style = MaterialTheme.typography.bodyMedium)
-                            Text("• تغییر نام به خرج‌دان",
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     },
@@ -1714,10 +1706,10 @@ fun SettingsScreen(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 AlertDialog(
                     onDismissRequest = { showAboutDialog = false },
-                    title = { Text("ℹ️ درباره خرج‌دان") },
+                    title = { Text("ℹ️ درباره مالی تک") },
                     text = {
                         Column {
-                            Text("نسخه ۳.۱ - مدیریت مالی شخصی",
+                            Text("نسخه ۳.۲ - مدیریت مالی شخصی",
                                 style = MaterialTheme.typography.bodyLarge)
                             Spacer(Modifier.height(12.dp))
                             Text("سازنده:",
