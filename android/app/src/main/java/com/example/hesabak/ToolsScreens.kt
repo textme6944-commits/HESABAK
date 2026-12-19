@@ -85,10 +85,13 @@ fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        // ✅ وسط‌چین
         Text("🛠️ ابزارها",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold)
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
