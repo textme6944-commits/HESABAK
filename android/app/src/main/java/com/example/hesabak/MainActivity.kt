@@ -34,15 +34,11 @@ import androidx.core.content.ContextCompat
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-// === واردات جدید Vico 2.0.0 ===
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottomAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStartAxis
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
-// === پایان واردات Vico ===
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -864,7 +860,6 @@ fun StatBox(label: String, value: String, modifier: Modifier = Modifier) {
     }
 }
 
-// === تابع نمودار خطی Vico به‌روزرسانی‌شده برای نسخه 2.0.0 ===
 @Composable
 fun VicoLineChart(data: List<Float>, modifier: Modifier = Modifier) {
     if (data.isEmpty()) return
@@ -878,15 +873,12 @@ fun VicoLineChart(data: List<Float>, modifier: Modifier = Modifier) {
     }
     CartesianChartHost(
         chart = rememberCartesianChart(
-            rememberLineCartesianLayer(),
-            startAxis = rememberStartAxis(),
-            bottomAxis = rememberBottomAxis(),
+            rememberLineCartesianLayer()
         ),
         modelProducer = modelProducer,
         modifier = modifier
     )
 }
-// === پایان تابع Vico ===
 
 @Composable
 fun MonthlyScreen(
