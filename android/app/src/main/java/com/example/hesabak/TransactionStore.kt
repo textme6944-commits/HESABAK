@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -14,7 +14,6 @@ import java.time.LocalDate
 
 val Context.dataStore by preferencesDataStore(name = "hesabak_data")
 
-// ── کلیدهای DataStore ──────────────────────────────
 val PIN_KEY = stringPreferencesKey("pin_hash")
 val USERNAME_KEY = stringPreferencesKey("username")
 val PASSWORD_KEY = stringPreferencesKey("password_hash")
@@ -26,7 +25,6 @@ val NOTIF_INTERVAL_VALUE_KEY = intPreferencesKey("notif_interval_value")
 val NOTIF_INTERVAL_UNIT_KEY = stringPreferencesKey("notif_interval_unit")
 val NOTIF_TOTAL_SHOWS_KEY = intPreferencesKey("notif_total_shows")
 
-// ── مدل‌ها ──────────────────────────────────────────
 data class Insurance(
     val id: Long,
     val title: String,
@@ -50,7 +48,6 @@ data class NotificationSettings(
     val totalShows: Int = 1
 )
 
-// ── کلاس اصلی ذخیره‌سازی ────────────────────────────
 class TransactionStore(private val context: Context) {
     private val TX_KEY = stringPreferencesKey("transactions")
     private val CHECK_KEY = stringPreferencesKey("checks")
