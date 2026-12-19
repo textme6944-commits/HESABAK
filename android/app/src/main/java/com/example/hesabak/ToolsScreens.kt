@@ -1,4 +1,4 @@
-package com.example.hesabak
+package com.malitak.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -85,7 +85,6 @@ fun ToolsMenuScreen(onToolClick: (String) -> Unit) {
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        // ✅ وسط‌چین
         Text("🛠️ ابزارها",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary,
