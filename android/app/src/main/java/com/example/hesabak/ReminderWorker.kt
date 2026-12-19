@@ -19,7 +19,7 @@ class ReminderWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val title = inputData.getString("title") ?: "خرج‌دان"
+        val title = inputData.getString("title") ?: "مالی تک"
         val content = inputData.getString("content") ?: "یادآور"
         val remainingShowsInput = inputData.getInt("remaining_shows", -1)
 
